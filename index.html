@@ -2,102 +2,1009 @@
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>qXXice lud</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        body {
+        * {
+            box-sizing: border-box;
             margin: 0;
-            padding: 20px;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: radial-gradient(circle at top, #1b1f3b, #0d0f1e);
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #0d0f17;
             color: #ffffff;
-            text-align: center;
+            min-height: 100vh;
+            padding-bottom: 84px;
+            overflow-x: hidden;
         }
-        .header {
-            margin-top: 10px;
-            margin-bottom: 24px;
+
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 16px;
+            background: rgba(13, 15, 23, 0.94);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
+
         .logo {
-            font-size: 28px;
+            font-size: 20px;
             font-weight: 800;
             background: linear-gradient(90deg, #00f2fe, #a855f7);
             -webkit-background-clip: text;
             background-clip: text;
             -webkit-text-fill-color: transparent;
         }
-        .user-badge {
-            display: inline-block;
-            margin-top: 8px;
-            padding: 6px 14px;
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 20px;
+
+        .balance-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #181c2b;
+            border: 1px solid rgba(168, 85, 247, 0.35);
+            padding: 6px 10px 6px 12px;
+            border-radius: 999px;
+            font-weight: 700;
             font-size: 14px;
-            color: #cbd5e1;
         }
-        .games-grid {
+
+        .add-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #00f2fe, #a855f7);
+            color: #0d0f17;
+            font-weight: 900;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container { padding: 16px; }
+        .tab-section, .subview { display: none; }
+        .tab-section.active, .subview.active { display: block; animation: fadeIn 0.2s ease; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 { font-size: 18px; margin-bottom: 12px; color: #f3f4f6; }
+
+        .sub-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            gap: 10px;
+        }
+
+        .back-btn {
+            background: #1a1f32;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #e5e7eb;
+            padding: 7px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .info-btn {
+            background: rgba(0, 242, 254, 0.12);
+            border: 1px solid rgba(0, 242, 254, 0.35);
+            color: #00f2fe;
+            padding: 7px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .cards-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 12px;
-            margin-top: 20px;
         }
-        .card {
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(168, 85, 247, 0.35);
+
+        .select-card {
+            background: linear-gradient(160deg, #1b2136 0%, #131724 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 16px;
-            padding: 18px 10px;
+            padding: 16px 12px;
+            text-align: center;
             cursor: pointer;
-            transition: transform 0.15s;
         }
-        .card:active {
-            transform: scale(0.96);
+
+        .select-card:active { transform: scale(0.97); border-color: #00f2fe; }
+        .select-card .big-ico { font-size: 42px; margin-bottom: 8px; }
+        .select-card .title { font-weight: 800; font-size: 15px; margin-bottom: 4px; }
+        .select-card .sub { font-size: 12px; color: #9ca3af; }
+
+        .price-tag {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(0, 242, 254, 0.12);
+            color: #00f2fe;
+            font-weight: 800;
+            font-size: 12px;
         }
-        .card-icon { font-size: 32px; margin-bottom: 8px; }
-        .card-title { font-weight: 700; font-size: 15px; }
-        .card-sub { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+
+        .case-room {
+            background: linear-gradient(145deg, #1b2136 0%, #131724 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 18px;
+            padding: 14px;
+        }
+
+        .multi-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            background: #10131e;
+            padding: 6px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .multi-label { font-size: 12px; color: #9ca3af; padding-left: 8px; font-weight: 600; }
+        .multi-btns { display: flex; gap: 6px; }
+
+        .multi-btn {
+            padding: 6px 14px;
+            border-radius: 8px;
+            border: none;
+            background: #1b2033;
+            color: #9ca3af;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .multi-btn.active {
+            background: linear-gradient(90deg, #00f2fe, #a855f7);
+            color: #0d0f17;
+        }
+
+        .roulettes-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .roulette-wrapper {
+            position: relative;
+            width: 100%;
+            height: 98px;
+            background: #0b0d14;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            overflow: hidden;
+        }
+
+        .roulette-pointer {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 3px;
+            background: #facc15;
+            box-shadow: 0 0 10px #facc15;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+
+        .roulette-track {
+            display: flex;
+            align-items: center;
+            height: 100%;
+            gap: 8px;
+            padding: 0 8px;
+            will-change: transform;
+        }
+
+        .roulette-item {
+            flex: 0 0 84px;
+            height: 82px;
+            border-radius: 10px;
+            background: #161b2c;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 4px solid #6b7280;
+            user-select: none;
+        }
+
+        .roulette-item .val { font-size: 16px; font-weight: 800; }
+        .roulette-item .lbl { font-size: 10px; color: #9ca3af; }
+
+        .rarity-industrial { border-bottom-color: #38bdf8; background: linear-gradient(180deg, #162336, #18324f); }
+        .rarity-milspec { border-bottom-color: #3b82f6; background: linear-gradient(180deg, #161f38, #1b2d5c); }
+        .rarity-restricted { border-bottom-color: #a855f7; background: linear-gradient(180deg, #231838, #361d5c); }
+        .rarity-classified { border-bottom-color: #ec4899; background: linear-gradient(180deg, #33162b, #541b44); }
+        .rarity-covert { border-bottom-color: #ef4444; background: linear-gradient(180deg, #36161a, #5c1b22); }
+        .rarity-gold { border-bottom-color: #facc15; background: linear-gradient(180deg, #362d12, #5c4b14); color: #fde047; }
+
+        .action-row {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(90deg, #00f2fe, #a855f7);
+            color: #0d0f17;
+            font-weight: 800;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .btn-demo {
+            width: 100%;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: #1f253b;
+            color: #e5e7eb;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .btn-primary:disabled, .btn-demo:disabled, .multi-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .card {
+            background: #161a29;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .profile-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00f2fe, #a855f7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: 800;
+            color: #0d0f17;
+        }
+
+        .stars-pack {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1d2236;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+
+        .buy-star-btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(90deg, #facc15, #f59e0b);
+            color: #0d0f17;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .task-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .task-btn {
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: none;
+            background: #252c44;
+            color: #00f2fe;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            padding: 20px;
+        }
+
+        .modal-backdrop.open { display: flex; }
+
+        .modal {
+            width: 100%;
+            max-width: 350px;
+            background: #171c2c;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+
+        .chance-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: #111522;
+            margin-bottom: 6px;
+            font-size: 13px;
+            border-left: 4px solid #6b7280;
+        }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 68px;
+            background: #121622;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            z-index: 30;
+        }
+
+        .nav-item {
+            background: none;
+            border: none;
+            color: #7c859e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .nav-item span.ico { font-size: 20px; }
+        .nav-item.active { color: #00f2fe; }
     </style>
 </head>
 <body>
-    <div class="header">
+
+    <header class="topbar">
         <div class="logo">qXXice lud</div>
-        <div class="user-badge" id="username">Завантаження профілю...</div>
+        <div class="balance-pill">
+            <span>💎 <span id="balance-value">0</span> LUD</span>
+            <button class="add-btn" onclick="openStarsShop()">+</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- ВКЛАДКА 1: ІГРИ -->
+        <section id="tab-games" class="tab-section active">
+            <div id="view-games-list" class="subview active">
+                <h2>🎮 Оберіть гру</h2>
+                <div class="cards-grid" id="games-grid"></div>
+            </div>
+
+            <div id="view-cases-list" class="subview">
+                <div class="sub-header">
+                    <button class="back-btn" onclick="openGamesView('games-list')">← До ігор</button>
+                    <h2 style="margin:0;">📦 Усі кейси</h2>
+                    <div style="width:60px;"></div>
+                </div>
+                <div class="cards-grid" id="cases-grid"></div>
+            </div>
+
+            <div id="view-case-open" class="subview">
+                <div class="sub-header">
+                    <button class="back-btn" id="btn-back-cases" onclick="openGamesView('cases-list')">← Кейси</button>
+                    <div style="font-weight: 800; font-size: 15px;" id="active-case-title">Кейс</div>
+                    <button class="info-btn" onclick="openCaseInfoModal()">ℹ️ Інформація</button>
+                </div>
+
+                <div class="case-room">
+                    <div class="multi-row">
+                        <span class="multi-label">Кількість кейсів:</span>
+                        <div class="multi-btns">
+                            <button class="multi-btn active" data-count="1" onclick="setSpinCount(1, this)">x1</button>
+                            <button class="multi-btn" data-count="2" onclick="setSpinCount(2, this)">x2</button>
+                            <button class="multi-btn" data-count="5" onclick="setSpinCount(5, this)">x5</button>
+                        </div>
+                    </div>
+
+                    <div class="roulettes-container" id="roulettes-container"></div>
+
+                    <div class="action-row">
+                        <button class="btn-primary" id="btn-spin-real" onclick="spinCases(false)">
+                            🔓 Відкрити · 50 LUD
+                        </button>
+                        <button class="btn-demo" id="btn-spin-demo" onclick="spinCases(true)">
+                            🎮 Демо (x1)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ВКЛАДКА 2: ЗАВДАННЯ -->
+        <section id="tab-tasks" class="tab-section">
+            <h2>📋 Завдання</h2>
+            <div class="card task-item">
+                <div>
+                    <div style="font-weight: 700;">Підписатися на канал</div>
+                    <div style="font-size: 12px; color: #9ca3af;">Перевірка підписки скоро з'явиться</div>
+                </div>
+                <button class="task-btn" disabled>Скоро</button>
+            </div>
+        </section>
+
+        <!-- ВКЛАДКА 3: ПРОФІЛЬ -->
+        <section id="tab-profile" class="tab-section">
+            <h2>👤 Профіль</h2>
+            <div class="card">
+                <div class="profile-header">
+                    <div class="avatar" id="user-avatar">Q</div>
+                    <div>
+                        <div style="font-weight: 800; font-size: 16px;" id="user-name">Гравець</div>
+                        <div style="font-size: 13px; color: #9ca3af;" id="user-username">@player</div>
+                    </div>
+                </div>
+                <div style="font-size: 14px; color: #d1d5db; margin-bottom: 14px;">
+                    Баланс: <strong>💎 <span id="profile-balance">0</span> LUD</strong>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <button class="btn-primary" onclick="openStarsShop()">⭐ Поповнити</button>
+                    <button class="btn-demo" onclick="openWithdrawModal()">🎁 Вивести</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Модальне вікно -->
+    <div class="modal-backdrop" id="modal">
+        <div class="modal">
+            <div style="font-size: 42px; margin-bottom: 8px;" id="modal-icon">🎉</div>
+            <h3 id="modal-title" style="margin-bottom: 8px;">Заголовок</h3>
+            <div id="modal-body" style="font-size: 14px; color: #9ca3af; margin-bottom: 16px;"></div>
+            <div id="modal-actions">
+                <button class="btn-primary" onclick="closeModal()">Закрити</button>
+            </div>
+        </div>
     </div>
 
-    <div class="games-grid">
-        <div class="card" onclick="playDemo('Кубик')">
-            <div class="card-icon">🎲</div>
-            <div class="card-title">Кубик</div>
-            <div class="card-sub">x2 до ставки</div>
-        </div>
-        <div class="card" onclick="playDemo('Слоти')">
-            <div class="card-icon">🎰</div>
-            <div class="card-title">Слоти</div>
-            <div class="card-sub">Джекпот</div>
-        </div>
-        <div class="card" onclick="playDemo('Краш')">
-            <div class="card-icon">🚀</div>
-            <div class="card-title">Краш</div>
-            <div class="card-sub">Встигни забрати</div>
-        </div>
-        <div class="card" onclick="playDemo('Кейси NFT')">
-            <div class="card-icon">💎</div>
-            <div class="card-title">Кейси NFT</div>
-            <div class="card-sub">Рідкісні дропи</div>
-        </div>
-    </div>
+    <!-- Нижнє меню -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" onclick="switchTab('games', this)">
+            <span class="ico">🎮</span>
+            <span>Ігри</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('tasks', this)">
+            <span class="ico">📋</span>
+            <span>Завдання</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('profile', this)">
+            <span class="ico">👤</span>
+            <span>Профіль</span>
+        </button>
+    </nav>
 
     <script>
-        const tg = window.Telegram.WebApp;
-        tg.expand(); // Розгортає вікно на весь екран
-
-        const user = tg.initDataUnsafe?.user;
-        document.getElementById('username').innerText = user
-            ? `Гравець: ${user.first_name}`
-            : 'Демо-режим';
-
-        function playDemo(gameName) {
-            tg.showAlert(`Режим "${gameName}" скоро відкриється!`);
+        const tg = window.Telegram ? window.Telegram.WebApp : null;
+        if (tg) {
+            tg.ready();
+            tg.expand();
         }
+
+        // Якщо index.html відкривається напряму із сервера bot.py, API_BASE = ""
+        const API_BASE = "";
+
+        const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
+            ? tg.initDataUnsafe.user
+            : { id: 999999, first_name: "Тест", username: "test_user" };
+
+        const GAMES_LIST = [
+            {
+                id: "cases",
+                title: "Кейси",
+                subtitle: "Відкривай та вибивай дроп",
+                icon: "📦",
+                onOpen: () => openGamesView("cases-list")
+            },
+            {
+                id: "soon",
+                title: "Нова гра",
+                subtitle: "Скоро в qXXice lud",
+                icon: "🎲",
+                onOpen: () => showModal("🚀", "Скоро!", "Ця гра вже в розробці і скоро з'явиться в меню.")
+            }
+        ];
+
+        const CASES_DATA = [
+            {
+                id: "classic_case",
+                name: "qXXice Classic",
+                icon: "🎁",
+                price: 50,
+                items: [
+                    { amount: 10,  weight: 56,   rarity: "industrial", icon: "🔵", label: "Ширпотреб" },
+                    { amount: 50,  weight: 25,   rarity: "milspec",    icon: "🔷", label: "Армійський" },
+                    { amount: 100, weight: 12,   rarity: "restricted", icon: "🟣", label: "Заборонений" },
+                    { amount: 200, weight: 5,    rarity: "classified", icon: "🩷", label: "Засекречений" },
+                    { amount: 350, weight: 1.5,  rarity: "covert",     icon: "🔴", label: "Таємний" },
+                    { amount: 500, weight: 0.5,  rarity: "gold",       icon: "👑", label: "Рідкісний" }
+                ]
+            }
+        ];
+
+        const STARS_PACKAGES = [
+            { id: "pack_100",  lud: 100,  stars: 10 },
+            { id: "pack_500",  lud: 500,  stars: 45 },
+            { id: "pack_1500", lud: 1500, stars: 120 }
+        ];
+
+        const WITHDRAW_OPTIONS = [
+            { lud: 150,  stars: 15 },
+            { lud: 250,  stars: 25 },
+            { lud: 500,  stars: 50 },
+            { lud: 1000, stars: 100 }
+        ];
+
+        let balance = 0;
+        let currentCase = CASES_DATA[0];
+        let spinCount = 1;
+        let isSpinning = false;
+
+        function setBalance(val) {
+            balance = val;
+            document.getElementById("balance-value").textContent = balance;
+            document.getElementById("profile-balance").textContent = balance;
+        }
+
+        async function syncUserBalance() {
+            try {
+                const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ");
+                const res = await fetch(`${API_BASE}/api/user`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        user_id: tgUser.id,
+                        username: tgUser.username || "",
+                        full_name: fullName || "Гравець"
+                    })
+                });
+                const data = await res.json();
+                if (typeof data.balance === "number") {
+                    setBalance(data.balance);
+                }
+            } catch (e) {
+                console.error("Помилка синхронізації балансу:", e);
+            }
+        }
+
+        // Профіль
+        const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ");
+        document.getElementById("user-name").textContent = fullName || "Гравець";
+        document.getElementById("user-username").textContent = tgUser.username ? "@" + tgUser.username : "ID: " + tgUser.id;
+        document.getElementById("user-avatar").textContent = (tgUser.first_name || "Q")[0].toUpperCase();
+
+        function switchTab(tabName, btn) {
+            if (isSpinning) return;
+            document.querySelectorAll(".tab-section").forEach(el => el.classList.remove("active"));
+            document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+            document.getElementById("tab-" + tabName).classList.add("active");
+            btn.classList.add("active");
+            if (tabName === "games") openGamesView("games-list");
+        }
+
+        function openGamesView(viewId) {
+            if (isSpinning) return;
+            document.querySelectorAll("#tab-games .subview").forEach(el => el.classList.remove("active"));
+            document.getElementById("view-" + viewId).classList.add("active");
+        }
+
+        function renderGamesCatalog() {
+            const grid = document.getElementById("games-grid");
+            grid.innerHTML = "";
+            GAMES_LIST.forEach(game => {
+                const card = document.createElement("div");
+                card.className = "select-card";
+                card.innerHTML = `
+                    <div class="big-ico">${game.icon}</div>
+                    <div class="title">${game.title}</div>
+                    <div class="sub">${game.subtitle}</div>
+                `;
+                card.onclick = game.onOpen;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderCasesCatalog() {
+            const grid = document.getElementById("cases-grid");
+            grid.innerHTML = "";
+            CASES_DATA.forEach(c => {
+                const card = document.createElement("div");
+                card.className = "select-card";
+                card.innerHTML = `
+                    <div class="big-ico">${c.icon}</div>
+                    <div class="title">${c.name}</div>
+                    <div class="price-tag">💎 ${c.price} LUD</div>
+                `;
+                card.onclick = () => selectCase(c.id);
+                grid.appendChild(card);
+            });
+        }
+
+        function selectCase(caseId) {
+            currentCase = CASES_DATA.find(c => c.id === caseId) || CASES_DATA[0];
+            document.getElementById("active-case-title").textContent = `${currentCase.icon} ${currentCase.name}`;
+            spinCount = 1;
+            document.querySelectorAll(".multi-btn").forEach(b => {
+                b.classList.toggle("active", Number(b.dataset.count) === 1);
+            });
+            buildRouletteTracks();
+            updateSpinButtons();
+            openGamesView("case-open");
+        }
+
+        function setSpinCount(count, btn) {
+            if (isSpinning) return;
+            spinCount = count;
+            document.querySelectorAll(".multi-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            buildRouletteTracks();
+            updateSpinButtons();
+        }
+
+        function updateSpinButtons() {
+            const totalCost = currentCase.price * spinCount;
+            document.getElementById("btn-spin-real").textContent = `🔓 Відкрити (x${spinCount}) · ${totalCost} LUD`;
+            document.getElementById("btn-spin-demo").textContent = `🎮 Демо (x${spinCount})`;
+        }
+
+        function rollWeightedItem(items) {
+            const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+            let rnd = Math.random() * totalWeight;
+            for (const item of items) {
+                if (rnd < item.weight) return item;
+                rnd -= item.weight;
+            }
+            return items[0];
+        }
+
+        function createRouletteCard(item) {
+            const div = document.createElement("div");
+            div.className = `roulette-item rarity-${item.rarity}`;
+            div.innerHTML = `
+                <div style="font-size: 18px; margin-bottom: 2px;">${item.icon}</div>
+                <div class="val">${item.amount}</div>
+                <div class="lbl">LUD</div>
+            `;
+            return div;
+        }
+
+        function buildRouletteTracks() {
+            const container = document.getElementById("roulettes-container");
+            container.innerHTML = "";
+            for (let row = 0; row < spinCount; row++) {
+                const wrapper = document.createElement("div");
+                wrapper.className = "roulette-wrapper";
+                wrapper.innerHTML = `<div class="roulette-pointer"></div>`;
+
+                const track = document.createElement("div");
+                track.className = "roulette-track";
+                track.id = `track-${row}`;
+
+                for (let i = 0; i < 14; i++) {
+                    track.appendChild(createRouletteCard(rollWeightedItem(currentCase.items)));
+                }
+
+                wrapper.appendChild(track);
+                container.appendChild(wrapper);
+            }
+        }
+
+        async function spinCases(isDemo) {
+            if (isSpinning) return;
+
+            const totalCost = currentCase.price * spinCount;
+
+            if (!isDemo && balance < totalCost) {
+                const missing = totalCost - balance;
+                showModal(
+                    "⚠️",
+                    "Недостатньо LUD",
+                    `Для відкриття <b>${spinCount} кейс(ів)</b> потрібно <b>${totalCost} LUD</b>.<br>` +
+                    `На балансі: <b>${balance} LUD</b> (не вистачає <b>${missing} LUD</b>).`,
+                    `
+                    <button class="btn-primary" onclick="openStarsShop()" style="margin-bottom:8px;">⭐ Купити LUD за Stars</button>
+                    <button class="btn-demo" onclick="closeModal()">Закрити</button>
+                    `
+                );
+                return;
+            }
+
+            isSpinning = true;
+            setControlsDisabled(true);
+
+            const wonItems = [];
+            for (let row = 0; row < spinCount; row++) {
+                wonItems.push(rollWeightedItem(currentCase.items));
+            }
+            const totalWin = wonItems.reduce((sum, it) => sum + it.amount, 0);
+
+            // Якщо реальна гра — фіксуємо результат у базі та в твоєму банку на сервері
+            let serverNewBalance = balance;
+            if (!isDemo) {
+                try {
+                    const res = await fetch(`${API_BASE}/api/spin`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            user_id: tgUser.id,
+                            cost: totalCost,
+                            win: totalWin
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        isSpinning = false;
+                        setControlsDisabled(false);
+                        showModal("⚠️", "Помилка", data.error || "Недостатньо балансу");
+                        return;
+                    }
+                    serverNewBalance = data.balance;
+                    // Одразу списуємо ставку візуально на час крутки
+                    setBalance(balance - totalCost);
+                } catch (e) {
+                    isSpinning = false;
+                    setControlsDisabled(false);
+                    showModal("⚠️", "Помилка з'єднання", "Не вдалося зв'язатися із сервером.");
+                    return;
+                }
+            }
+
+            const totalCards = 44;
+            const winIndex = 37;
+            const cardWidth = 84;
+            const gap = 8;
+            const step = cardWidth + gap;
+
+            for (let row = 0; row < spinCount; row++) {
+                const track = document.getElementById(`track-${row}`);
+                const wrapper = track.parentElement;
+                const wonItem = wonItems[row];
+
+                track.style.transition = "none";
+                track.style.transform = "translateX(0px)";
+                track.innerHTML = "";
+
+                for (let i = 0; i < totalCards; i++) {
+                    const item = (i === winIndex) ? wonItem : rollWeightedItem(currentCase.items);
+                    track.appendChild(createRouletteCard(item));
+                }
+
+                const boxCenter = wrapper.clientWidth / 2;
+                const jitter = (Math.random() - 0.5) * 42;
+                const targetX = (winIndex * step) + (cardWidth / 2) - boxCenter + jitter;
+
+                track.offsetHeight;
+                const duration = 4.3 + row * 0.18;
+                track.style.transition = `transform ${duration}s cubic-bezier(0.12, 0.85, 0.18, 1)`;
+                track.style.transform = `translateX(-${targetX}px)`;
+            }
+
+            const maxWait = (4.3 + (spinCount - 1) * 0.18) * 1000 + 200;
+
+            setTimeout(() => {
+                if (!isDemo) {
+                    setBalance(serverNewBalance);
+                }
+
+                isSpinning = false;
+                setControlsDisabled(false);
+
+                const dropsListHtml = wonItems
+                    .map(it => `<span style="display:inline-block; margin:3px; padding:4px 8px; border-radius:8px; background:#10131e;">${it.icon} <b>${it.amount} LUD</b></span>`)
+                    .join("");
+
+                showModal(
+                    "🎉",
+                    isDemo ? `Демо-результат: ${totalWin} LUD` : `Ви виграли: ${totalWin} LUD!`,
+                    `<div style="margin-bottom:8px;">${dropsListHtml}</div>` +
+                    (isDemo
+                        ? "Це був демо-режим — баланс не змінився."
+                        : `На ваш баланс зараховано <b>+${totalWin} LUD</b>.`),
+                    `<button class="btn-primary" onclick="closeModal()">Забрати</button>`
+                );
+            }, maxWait);
+        }
+
+        function setControlsDisabled(disabled) {
+            document.getElementById("btn-spin-real").disabled = disabled;
+            document.getElementById("btn-spin-demo").disabled = disabled;
+            document.getElementById("btn-back-cases").disabled = disabled;
+            document.querySelectorAll(".multi-btn").forEach(b => b.disabled = disabled);
+        }
+
+        function openCaseInfoModal() {
+            const rowsHtml = currentCase.items.map(item => `
+                <div class="chance-row">
+                    <span>${item.icon} <b>${item.amount} LUD</b> <small style="color:#9ca3af;">(${item.label})</small></span>
+                    <span style="color:#00f2fe; font-weight:800;">${item.weight}%</span>
+                </div>
+            `).join("");
+
+            showModal(
+                "ℹ️",
+                `Шанси: ${currentCase.name}`,
+                `<div style="text-align:left; margin-top:8px;">${rowsHtml}</div>`,
+                `<button class="btn-primary" onclick="closeModal()">Зрозуміло</button>`
+            );
+        }
+
+        // === ПОКУПКА ЗА TELEGRAM STARS (СИСТЕМНЕ ВІКНО ПІДТВЕРДЖЕННЯ) ===
+        function openStarsShop() {
+            const packsHtml = STARS_PACKAGES.map(p => `
+                <div class="stars-pack">
+                    <div style="text-align:left;">
+                        <div style="font-weight:800; font-size:15px;">💎 ${p.lud} LUD</div>
+                        <div style="font-size:12px; color:#9ca3af;">Миттєве зарахування</div>
+                    </div>
+                    <button class="buy-star-btn" onclick="buyStarsPack('${p.id}')">⭐ ${p.stars}</button>
+                </div>
+            `).join("");
+
+            showModal(
+                "⭐",
+                "Купити LUD за Stars",
+                `<div style="margin-top:8px;">${packsHtml}</div>`,
+                `<button class="btn-demo" onclick="closeModal()">Закрити</button>`
+            );
+        }
+
+        async function buyStarsPack(packId) {
+            try {
+                const res = await fetch(`${API_BASE}/api/create_invoice`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        user_id: tgUser.id,
+                        pack_id: packId
+                    })
+                });
+                const data = await res.json();
+                if (!data.invoice_link) {
+                    showModal("⚠️", "Помилка", data.error || "Не вдалося створити рахунок.");
+                    return;
+                }
+
+                // Відкриває системне підтвердження Telegram: "Чи бажаєте ви витратити X зірок у qXXice lud?"
+                if (tg && tg.openInvoice) {
+                    tg.openInvoice(data.invoice_link, async function(status) {
+                        if (status === "paid") {
+                            await syncUserBalance();
+                            showModal("✅", "Оплата успішна!", "Баланс LUD поповнено!");
+                        }
+                    });
+                } else {
+                    window.open(data.invoice_link, "_blank");
+                }
+            } catch (e) {
+                showModal("⚠️", "Помилка мережі", "Перевір підключення до сервера.");
+            }
+        }
+
+        // === ВИВЕДЕННЯ LUD У ЗІРКИ (ПОДАРУНКОМ У ПРОФІЛЬ) ===
+        function openWithdrawModal() {
+            const optsHtml = WITHDRAW_OPTIONS.map(o => `
+                <div class="stars-pack">
+                    <div style="text-align:left;">
+                        <div style="font-weight:800; font-size:15px;">🎁 Gift за ${o.stars} ⭐</div>
+                        <div style="font-size:12px; color:#9ca3af;">Спишеться: ${o.lud} LUD</div>
+                    </div>
+                    <button class="buy-star-btn" onclick="requestWithdraw(${o.lud})">Вивести</button>
+                </div>
+            `).join("");
+
+            showModal(
+                "🎁",
+                "Вивести LUD у зірки",
+                `<p style="font-size:12px; margin-bottom:10px;">Після підтвердження заявки бот надішле подарунок у ваш профіль, який можна обміняти на зірки.</p>${optsHtml}`,
+                `<button class="btn-demo" onclick="closeModal()">Закрити</button>`
+            );
+        }
+
+        async function requestWithdraw(ludAmount) {
+            if (balance < ludAmount) {
+                showModal("⚠️", "Недостатньо LUD", `Для цього виводу потрібно <b>${ludAmount} LUD</b>, а у вас <b>${balance} LUD</b>.`);
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/withdraw`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        user_id: tgUser.id,
+                        username: tgUser.username || "",
+                        lud_amount: ludAmount
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showModal("⚠️", "Помилка", data.error || "Не вдалося створити заявку.");
+                    return;
+                }
+                setBalance(data.balance);
+                showModal(
+                    "⏳",
+                    `Заявку #${data.wd_id} створено!`,
+                    `<b>${ludAmount} LUD</b> заморожено. Щойно адміністратор підтвердить заявку, бот надішле вам подарунок у профіль!`
+                );
+            } catch (e) {
+                showModal("⚠️", "Помилка мережі", "Не вдалося надіслати заявку.");
+            }
+        }
+
+        function showModal(icon, title, bodyHtml, actionsHtml = `<button class="btn-primary" onclick="closeModal()">Закрити</button>`) {
+            document.getElementById("modal-icon").textContent = icon;
+            document.getElementById("modal-title").textContent = title;
+            document.getElementById("modal-body").innerHTML = bodyHtml;
+            document.getElementById("modal-actions").innerHTML = actionsHtml;
+            document.getElementById("modal").classList.add("open");
+        }
+
+        function closeModal() {
+            document.getElementById("modal").classList.remove("open");
+        }
+
+        renderGamesCatalog();
+        renderCasesCatalog();
+        syncUserBalance();
     </script>
 </body>
 </html>
