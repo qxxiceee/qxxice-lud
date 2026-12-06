@@ -333,15 +333,42 @@
             gap: 10px;
         }
 
+        .task-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .task-link-btn {
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(0, 242, 254, 0.35);
+            background: rgba(0, 242, 254, 0.12);
+            color: #00f2fe;
+            font-weight: 700;
+            font-size: 12px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            cursor: pointer;
+        }
+
         .task-btn {
             padding: 8px 12px;
             border-radius: 10px;
             border: none;
-            background: #252c44;
-            color: #00f2fe;
-            font-weight: 700;
-            font-size: 13px;
+            background: linear-gradient(90deg, #00f2fe, #a855f7);
+            color: #0d0f17;
+            font-weight: 800;
+            font-size: 12px;
             cursor: pointer;
+        }
+
+        .task-btn:disabled {
+            background: #252c44;
+            color: #9ca3af;
+            opacity: 0.85;
+            cursor: not-allowed;
         }
 
         .modal-backdrop {
@@ -473,12 +500,27 @@
         <!-- ВКЛАДКА 2: ЗАВДАННЯ -->
         <section id="tab-tasks" class="tab-section">
             <h2>📋 Завдання</h2>
+
             <div class="card task-item">
                 <div>
-                    <div style="font-weight: 700;">Підписатися на канал</div>
-                    <div style="font-size: 12px; color: #9ca3af;">Перевірка підписки скоро з'явиться</div>
+                    <div style="font-weight: 700;">Підписатися на ТГК · +25 LUD</div>
+                    <div id="channel-task-status" style="font-size: 12px; color: #9ca3af;">Підпишіться на @shypuchysh та натисніть «Перевірити»</div>
                 </div>
-                <button class="task-btn" disabled>Скоро</button>
+                <div class="task-actions">
+                    <a class="task-link-btn" href="https://t.me/shypuchysh" target="_blank" rel="noopener noreferrer">Канал</a>
+                    <button class="task-btn" id="btn-check-channel-task" onclick="claimChannelTask()">Перевірити</button>
+                </div>
+            </div>
+
+            <div class="card task-item">
+                <div>
+                    <div style="font-weight: 700;">Запросити 5 друзів · +25 LUD</div>
+                    <div id="invite-task-status" style="font-size: 12px; color: #9ca3af;">Запрошено: 0 / 5 друзів</div>
+                </div>
+                <div class="task-actions">
+                    <button class="task-link-btn" onclick="shareInviteLink()">Посилання</button>
+                    <button class="task-btn" id="btn-claim-invite-task" onclick="claimInviteTask()">Забрати</button>
+                </div>
             </div>
         </section>
 
@@ -539,7 +581,6 @@
             tg.expand();
         }
 
-        // Якщо index.html відкривається напряму із сервера bot.py, API_BASE = ""
         const API_BASE = "";
 
         const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
@@ -597,11 +638,136 @@
         let currentCase = CASES_DATA[0];
         let spinCount = 1;
         let isSpinning = false;
+        let channelTaskCompleted = false;
+        let inviteTaskCompleted = false;
+        let referralsCount = 0;
+        let botUsername = "qXXicebot";
 
         function setBalance(val) {
             balance = val;
             document.getElementById("balance-value").textContent = balance;
             document.getElementById("profile-balance").textContent = balance;
+        }
+
+        function setChannelTaskUI(completed) {
+            channelTaskCompleted = Boolean(completed);
+            const btn = document.getElementById("btn-check-channel-task");
+            const status = document.getElementById("channel-task-status");
+            if (channelTaskCompleted) {
+                btn.textContent = "✅ Отримано";
+                btn.disabled = true;
+                status.textContent = "Нагороду +25 LUD зараховано";
+            } else {
+                btn.textContent = "Перевірити";
+                btn.disabled = false;
+                status.textContent = "Підпишіться на @shypuchysh та натисніть «Перевірити»";
+            }
+        }
+
+        function setInviteTaskUI(count, completed) {
+            referralsCount = Number(count) || 0;
+            inviteTaskCompleted = Boolean(completed);
+            const btn = document.getElementById("btn-claim-invite-task");
+            const status = document.getElementById("invite-task-status");
+
+            if (inviteTaskCompleted) {
+                btn.textContent = "✅ Отримано";
+                btn.disabled = true;
+                status.textContent = `Запрошено: ${referralsCount} / 5 · Нагороду +25 LUD зараховано`;
+            } else {
+                btn.textContent = referralsCount >= 5 ? "Забрати" : `${referralsCount}/5`;
+                btn.disabled = false;
+                status.textContent = `Запрошено: ${referralsCount} / 5 друзів`;
+            }
+        }
+
+        function shareInviteLink() {
+            const refLink = `https://t.me/${botUsername}?start=ref_${tgUser.id}`;
+            const shareText = "Грай у qXXice lud та вигравай зірки!";
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(refLink).catch(() => {});
+            }
+
+            if (tg && tg.openTelegramLink) {
+                tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent(shareText)}`);
+            } else {
+                showModal(
+                    "🔗",
+                    "Твоє реферальне посилання",
+                    `Надішли це посилання друзям:<br><br><code style="word-break:break-all;color:#00f2fe;">${refLink}</code>`
+                );
+            }
+        }
+
+        async function claimChannelTask() {
+            if (channelTaskCompleted) return;
+            const btn = document.getElementById("btn-check-channel-task");
+            btn.disabled = true;
+            btn.textContent = "...";
+
+            try {
+                const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ");
+                const res = await fetch(`${API_BASE}/api/claim_channel_task`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        user_id: tgUser.id,
+                        username: tgUser.username || "",
+                        full_name: fullName || "Гравець"
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    setChannelTaskUI(Boolean(data.completed));
+                    showModal("⚠️", "Підписку не підтверджено", data.error || "Перевірте підписку на @shypuchysh.");
+                    return;
+                }
+
+                if (typeof data.balance === "number") {
+                    setBalance(data.balance);
+                }
+                setChannelTaskUI(true);
+                showModal("🎉", "Завдання виконано!", `Вам нараховано <b>+${data.reward || 25} LUD</b> за підписку на <b>@shypuchysh</b>.`);
+            } catch (e) {
+                setChannelTaskUI(false);
+                showModal("⚠️", "Помилка мережі", "Не вдалося перевірити підписку.");
+            }
+        }
+
+        async function claimInviteTask() {
+            if (inviteTaskCompleted) return;
+            const btn = document.getElementById("btn-claim-invite-task");
+            btn.disabled = true;
+            btn.textContent = "...";
+
+            try {
+                const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ");
+                const res = await fetch(`${API_BASE}/api/claim_invite_task`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        user_id: tgUser.id,
+                        username: tgUser.username || "",
+                        full_name: fullName || "Гравець"
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    setInviteTaskUI(data.referrals_count ?? referralsCount, Boolean(data.completed));
+                    showModal("⚠️", "Умова ще не виконана", data.error || "Запросіть 5 друзів за вашим посиланням.");
+                    return;
+                }
+
+                if (typeof data.balance === "number") {
+                    setBalance(data.balance);
+                }
+                setInviteTaskUI(data.referrals_count ?? 5, true);
+                showModal("🎉", "Завдання виконано!", `Вам нараховано <b>+${data.reward || 25} LUD</b> за запрошення 5 друзів!`);
+            } catch (e) {
+                setInviteTaskUI(referralsCount, false);
+                showModal("⚠️", "Помилка мережі", "Не вдалося перевірити запрошення.");
+            }
         }
 
         async function syncUserBalance() {
@@ -619,6 +785,15 @@
                 const data = await res.json();
                 if (typeof data.balance === "number") {
                     setBalance(data.balance);
+                }
+                if (data.bot_username) {
+                    botUsername = data.bot_username;
+                }
+                if (typeof data.channel_task_completed === "boolean") {
+                    setChannelTaskUI(data.channel_task_completed);
+                }
+                if (typeof data.referrals_count === "number" || typeof data.invite_task_completed === "boolean") {
+                    setInviteTaskUI(data.referrals_count || 0, Boolean(data.invite_task_completed));
                 }
             } catch (e) {
                 console.error("Помилка синхронізації балансу:", e);
@@ -638,6 +813,7 @@
             document.getElementById("tab-" + tabName).classList.add("active");
             btn.classList.add("active");
             if (tabName === "games") openGamesView("games-list");
+            if (tabName === "tasks") syncUserBalance();
         }
 
         function openGamesView(viewId) {
@@ -776,7 +952,6 @@
             }
             const totalWin = wonItems.reduce((sum, it) => sum + it.amount, 0);
 
-            // Якщо реальна гра — фіксуємо результат у базі та в твоєму банку на сервері
             let serverNewBalance = balance;
             if (!isDemo) {
                 try {
@@ -797,7 +972,6 @@
                         return;
                     }
                     serverNewBalance = data.balance;
-                    // Одразу списуємо ставку візуально на час крутки
                     setBalance(balance - totalCost);
                 } catch (e) {
                     isSpinning = false;
@@ -886,7 +1060,7 @@
             );
         }
 
-        // === ПОКУПКА ЗА TELEGRAM STARS (СИСТЕМНЕ ВІКНО ПІДТВЕРДЖЕННЯ) ===
+        // === ПОКУПКА ЗА TELEGRAM STARS ===
         function openStarsShop() {
             const packsHtml = STARS_PACKAGES.map(p => `
                 <div class="stars-pack">
@@ -922,7 +1096,6 @@
                     return;
                 }
 
-                // Відкриває системне підтвердження Telegram: "Чи бажаєте ви витратити X зірок у qXXice lud?"
                 if (tg && tg.openInvoice) {
                     tg.openInvoice(data.invoice_link, async function(status) {
                         if (status === "paid") {
@@ -938,7 +1111,7 @@
             }
         }
 
-        // === ВИВЕДЕННЯ LUD У ЗІРКИ (ПОДАРУНКОМ У ПРОФІЛЬ) ===
+        // === ВИВЕДЕННЯ LUD У ЗІРКИ ===
         function openWithdrawModal() {
             const optsHtml = WITHDRAW_OPTIONS.map(o => `
                 <div class="stars-pack">

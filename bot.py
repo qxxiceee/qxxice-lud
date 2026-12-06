@@ -22,18 +22,26 @@ from aiogram.types import (
 BOT_TOKEN = os.getenv("BOT_TOKEN", "9063152306:AAEKWND69hpIlN4AKEqdxd2z-Fr8Tq9yTEg")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "1579458167"))
 CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/shypuchysh")
+CHANNEL_CHAT_ID = os.getenv("CHANNEL_CHAT_ID", "@shypuchysh")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://твій-проєкт.onrender.com")
+
+CHANNEL_TASK_ID = "sub_shypuchysh"
+CHANNEL_TASK_REWARD = 25
+
+INVITE_TASK_ID = "invite_5_friends"
+INVITE_TASK_TARGET = 5
+INVITE_TASK_REWARD = 25
+
 DB_PATH = "bot.db"
 PORT = int(os.getenv("PORT", "8080"))
+BOT_USERNAME = "qXXicebot"
 
-# Пакети поповнення: {id: (кількість_LUD, ціна_в_Stars)}
 STARS_PACKS = {
     "pack_100":  (100, 10),
     "pack_500":  (500, 45),
     "pack_1500": (1500, 120),
 }
 
-# Варіанти виводу (10 LUD = 1 Star, під подарунки Telegram на 15, 25, 50, 100 зірок)
 WITHDRAW_OPTIONS = {
     150: 15,
     250: 25,
@@ -81,10 +89,27 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS completed_tasks (
+                user_id INTEGER,
+                task_id TEXT,
+                PRIMARY KEY (user_id, task_id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS referrals (
+                invited_user_id INTEGER PRIMARY KEY,
+                inviter_user_id INTEGER
+            )
+            """
+        )
         conn.commit()
 
 
-def ensure_user(user_id: int, username: str = "", full_name: str = "Гравець") -> int:
+def ensure_user(user_id: int, username: str = "", full_name: str = "Гравець") -> tuple[int, bool]:
     with sqlite3.connect(DB_PATH) as conn:
         cur = conn.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,))
         row = cur.fetchone()
@@ -94,14 +119,42 @@ def ensure_user(user_id: int, username: str = "", full_name: str = "Гравец
                 (user_id, username, full_name),
             )
             conn.commit()
-            return 0
+            return 0, True
         if username or full_name != "Гравець":
             conn.execute(
                 "UPDATE users SET username = ?, full_name = ? WHERE user_id = ?",
                 (username, full_name, user_id),
             )
             conn.commit()
-        return row[0]
+        return row[0], False
+
+
+def register_referral(invited_user_id: int, inviter_user_id: int) -> bool:
+    if invited_user_id == inviter_user_id:
+        return False
+    with sqlite3.connect(DB_PATH) as conn:
+        inviter_exists = conn.execute(
+            "SELECT 1 FROM users WHERE user_id = ?",
+            (inviter_user_id,),
+        ).fetchone()
+        if not inviter_exists:
+            return False
+
+        cur = conn.execute(
+            "INSERT OR IGNORE INTO referrals (invited_user_id, inviter_user_id) VALUES (?, ?)",
+            (invited_user_id, inviter_user_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+
+
+def get_referrals_count(user_id: int) -> int:
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM referrals WHERE inviter_user_id = ?",
+            (user_id,),
+        ).fetchone()
+        return row[0] if row else 0
 
 
 def update_balance_and_bank(
@@ -121,11 +174,45 @@ def update_balance_and_bank(
         return cur.fetchone()[0]
 
 
+def has_completed_task(user_id: int, task_id: str) -> bool:
+    with sqlite3.connect(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT 1 FROM completed_tasks WHERE user_id = ? AND task_id = ?",
+            (user_id, task_id),
+        ).fetchone()
+        return row is not None
+
+
+def mark_task_completed(user_id: int, task_id: str) -> None:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO completed_tasks (user_id, task_id) VALUES (?, ?)",
+            (user_id, task_id),
+        )
+        conn.commit()
+
+
 # === ТЕЛЕГРАМ БОТ ===
 @dp.message(CommandStart())
 async def cmd_start(message: Message) -> None:
     u = message.from_user
-    ensure_user(u.id, u.username or "", u.full_name)
+    _, is_new = ensure_user(u.id, u.username or "", u.full_name)
+
+    # Обробка реферального переходу ?start=ref_123456
+    parts = (message.text or "").split(maxsplit=1)
+    if is_new and len(parts) > 1 and parts[1].startswith("ref_"):
+        raw_ref = parts[1][4:]
+        if raw_ref.isdigit():
+            inviter_id = int(raw_ref)
+            if register_referral(u.id, inviter_id):
+                total_refs = get_referrals_count(inviter_id)
+                try:
+                    await bot.send_message(
+                        inviter_id,
+                        f"👥 За вашим посиланням приєднався новий друг! Прогрес: <b>{total_refs}/{INVITE_TASK_TARGET}</b>.",
+                    )
+                except Exception:
+                    pass
 
     buttons = [[InlineKeyboardButton(text="🎮 Грати", web_app=WebAppInfo(url=WEBAPP_URL))]]
     if CHANNEL_URL.startswith("http"):
@@ -282,8 +369,108 @@ async def api_user(request: web.Request) -> web.Response:
     user_id = int(data["user_id"])
     username = data.get("username", "")
     full_name = data.get("full_name", "Гравець")
-    bal = ensure_user(user_id, username, full_name)
-    return web.json_response({"balance": bal}, headers=cors_headers())
+    bal, _ = ensure_user(user_id, username, full_name)
+    return web.json_response(
+        {
+            "balance": bal,
+            "bot_username": BOT_USERNAME,
+            "channel_task_completed": has_completed_task(user_id, CHANNEL_TASK_ID),
+            "invite_task_completed": has_completed_task(user_id, INVITE_TASK_ID),
+            "referrals_count": get_referrals_count(user_id),
+        },
+        headers=cors_headers(),
+    )
+
+
+async def api_claim_channel_task(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    username = data.get("username", "")
+    full_name = data.get("full_name", "Гравець")
+    bal, _ = ensure_user(user_id, username, full_name)
+
+    if has_completed_task(user_id, CHANNEL_TASK_ID):
+        return web.json_response(
+            {"error": "Ви вже отримали нагороду за це завдання.", "balance": bal, "completed": True},
+            status=400,
+            headers=cors_headers(),
+        )
+
+    try:
+        member = await bot.get_chat_member(chat_id=CHANNEL_CHAT_ID, user_id=user_id)
+    except Exception as e:
+        logging.warning(f"Помилка перевірки підписки для {user_id}: {e}")
+        return web.json_response(
+            {"error": "Не вдалося перевірити підписку. Переконайтесь, що бот доданий в адміни каналу @shypuchysh."},
+            status=400,
+            headers=cors_headers(),
+        )
+
+    if member.status not in {"member", "administrator", "creator"}:
+        return web.json_response(
+            {"error": "Підписка не знайдена. Спочатку підпишіться на @shypuchysh."},
+            status=400,
+            headers=cors_headers(),
+        )
+
+    mark_task_completed(user_id, CHANNEL_TASK_ID)
+    new_bal = update_balance_and_bank(
+        user_id,
+        user_delta=CHANNEL_TASK_REWARD,
+        bank_lud_delta=-CHANNEL_TASK_REWARD,
+    )
+    return web.json_response(
+        {"balance": new_bal, "reward": CHANNEL_TASK_REWARD, "completed": True},
+        headers=cors_headers(),
+    )
+
+
+async def api_claim_invite_task(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    username = data.get("username", "")
+    full_name = data.get("full_name", "Гравець")
+    bal, _ = ensure_user(user_id, username, full_name)
+    refs_count = get_referrals_count(user_id)
+
+    if has_completed_task(user_id, INVITE_TASK_ID):
+        return web.json_response(
+            {
+                "error": "Ви вже отримали нагороду за це завдання.",
+                "balance": bal,
+                "referrals_count": refs_count,
+                "completed": True,
+            },
+            status=400,
+            headers=cors_headers(),
+        )
+
+    if refs_count < INVITE_TASK_TARGET:
+        return web.json_response(
+            {
+                "error": f"Запрошено {refs_count} з {INVITE_TASK_TARGET} друзів. Поділіться реферальним посиланням!",
+                "referrals_count": refs_count,
+                "completed": False,
+            },
+            status=400,
+            headers=cors_headers(),
+        )
+
+    mark_task_completed(user_id, INVITE_TASK_ID)
+    new_bal = update_balance_and_bank(
+        user_id,
+        user_delta=INVITE_TASK_REWARD,
+        bank_lud_delta=-INVITE_TASK_REWARD,
+    )
+    return web.json_response(
+        {
+            "balance": new_bal,
+            "reward": INVITE_TASK_REWARD,
+            "referrals_count": refs_count,
+            "completed": True,
+        },
+        headers=cors_headers(),
+    )
 
 
 async def api_create_invoice(request: web.Request) -> web.Response:
@@ -310,7 +497,7 @@ async def api_spin_result(request: web.Request) -> web.Response:
     cost = int(data["cost"])
     win = int(data["win"])
 
-    current_bal = ensure_user(user_id)
+    current_bal, _ = ensure_user(user_id)
     if current_bal < cost:
         return web.json_response({"error": "Недостатньо коштів", "balance": current_bal}, status=400, headers=cors_headers())
 
@@ -330,7 +517,7 @@ async def api_withdraw(request: web.Request) -> web.Response:
         return web.json_response({"error": "Оберіть доступний номінал виводу"}, status=400, headers=cors_headers())
 
     stars_amount = WITHDRAW_OPTIONS[lud_amount]
-    current_bal = ensure_user(user_id, username)
+    current_bal, _ = ensure_user(user_id, username)
     if current_bal < lud_amount:
         return web.json_response({"error": "Недостатньо LUD на балансі"}, status=400, headers=cors_headers())
 
@@ -363,12 +550,18 @@ async def api_withdraw(request: web.Request) -> web.Response:
 
 
 async def main() -> None:
+    global BOT_USERNAME
     init_db()
+    me = await bot.get_me()
+    if me.username:
+        BOT_USERNAME = me.username
 
     app = web.Application()
     app.router.add_route("OPTIONS", "/{tail:.*}", handle_options)
     app.router.add_get("/", api_index)
     app.router.add_post("/api/user", api_user)
+    app.router.add_post("/api/claim_channel_task", api_claim_channel_task)
+    app.router.add_post("/api/claim_invite_task", api_claim_invite_task)
     app.router.add_post("/api/create_invoice", api_create_invoice)
     app.router.add_post("/api/spin", api_spin_result)
     app.router.add_post("/api/withdraw", api_withdraw)
