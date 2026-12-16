@@ -6,7 +6,7 @@ from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BotCommand,
     CallbackQuery,
@@ -18,12 +18,12 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-# === НАЛАШТУВАННЯ (підтягуються з Render або значень за замовчуванням) ===
-BOT_TOKEN = os.getenv("BOT_TOKEN", "9063152306:AAEKWND69hpIlN4AKEqdxd2z-Fr8Tq9yTEg")
+# === НАЛАШТУВАННЯ ===
+BOT_TOKEN = os.getenv("BOT_TOKEN", "8803428469:AAH55uZ2Gdb0C0RPaC8qh7RPqBeTvbdR0QM").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "1579458167"))
-CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/shypuchysh")
-CHANNEL_CHAT_ID = os.getenv("CHANNEL_CHAT_ID", "@shypuchysh")
-WEBAPP_URL = os.getenv("WEBAPP_URL", "https://твій-проєкт.onrender.com")
+CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/shypuchysh").strip()
+CHANNEL_CHAT_ID = os.getenv("CHANNEL_CHAT_ID", "@shypuchysh").strip()
+WEBAPP_URL = os.getenv("WEBAPP_URL", "https://qxxice-lud.onrender.com").strip().rstrip("/")
 
 CHANNEL_TASK_ID = "sub_shypuchysh"
 CHANNEL_TASK_REWARD = 25
@@ -32,13 +32,13 @@ INVITE_TASK_ID = "invite_5_friends"
 INVITE_TASK_TARGET = 5
 INVITE_TASK_REWARD = 25
 
-DB_PATH = "bot.db"
+DB_PATH = os.getenv("DB_PATH", "bot.db")
 PORT = int(os.getenv("PORT", "8080"))
-BOT_USERNAME = "qXXicebot"
+BOT_USERNAME = "qxxice_bot"
 
 STARS_PACKS = {
-    "pack_100":  (100, 10),
-    "pack_500":  (500, 45),
+    "pack_100": (100, 10),
+    "pack_500": (500, 45),
     "pack_1500": (1500, 120),
 }
 
@@ -49,14 +49,25 @@ WITHDRAW_OPTIONS = {
     1000: 100,
 }
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("qxxice_bot")
+
 bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
 
 
 # === БАЗА ДАНИХ ===
+def get_conn() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH, timeout=15)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    return conn
+
+
 def init_db() -> None:
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -76,7 +87,9 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute("INSERT OR IGNORE INTO house_bank (id, lud_profit, stars_deposited) VALUES (1, 0, 0)")
+        conn.execute(
+            "INSERT OR IGNORE INTO house_bank (id, lud_profit, stars_deposited) VALUES (1, 0, 0)"
+        )
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS withdrawals (
@@ -106,11 +119,23 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS star_payments (
+                charge_id TEXT PRIMARY KEY,
+                user_id INTEGER,
+                pack_id TEXT,
+                lud_amount INTEGER,
+                stars_amount INTEGER,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
         conn.commit()
 
 
 def ensure_user(user_id: int, username: str = "", full_name: str = "Гравець") -> tuple[int, bool]:
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         cur = conn.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,))
         row = cur.fetchone()
         if row is None:
@@ -120,19 +145,24 @@ def ensure_user(user_id: int, username: str = "", full_name: str = "Гравец
             )
             conn.commit()
             return 0, True
-        if username or full_name != "Гравець":
+        if username or (full_name and full_name != "Гравець"):
             conn.execute(
-                "UPDATE users SET username = ?, full_name = ? WHERE user_id = ?",
-                (username, full_name, user_id),
+                """
+                UPDATE users
+                SET username = CASE WHEN ? != '' THEN ? ELSE username END,
+                    full_name = CASE WHEN ? != 'Гравець' AND ? != '' THEN ? ELSE full_name END
+                WHERE user_id = ?
+                """,
+                (username, username, full_name, full_name, full_name, user_id),
             )
             conn.commit()
-        return row[0], False
+        return int(row[0]), False
 
 
 def register_referral(invited_user_id: int, inviter_user_id: int) -> bool:
     if invited_user_id == inviter_user_id:
         return False
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         inviter_exists = conn.execute(
             "SELECT 1 FROM users WHERE user_id = ?",
             (inviter_user_id,),
@@ -149,12 +179,12 @@ def register_referral(invited_user_id: int, inviter_user_id: int) -> bool:
 
 
 def get_referrals_count(user_id: int) -> int:
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         row = conn.execute(
             "SELECT COUNT(*) FROM referrals WHERE inviter_user_id = ?",
             (user_id,),
         ).fetchone()
-        return row[0] if row else 0
+        return int(row[0]) if row else 0
 
 
 def update_balance_and_bank(
@@ -163,19 +193,29 @@ def update_balance_and_bank(
     bank_lud_delta: int = 0,
     bank_stars_delta: int = 0,
 ) -> int:
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute("UPDATE users SET balance = balance + ? WHERE user_id = ?", (user_delta, user_id))
+    with get_conn() as conn:
+        conn.execute("UPDATE users SET balance = MAX(0, balance + ?) WHERE user_id = ?", (user_delta, user_id))
         conn.execute(
             "UPDATE house_bank SET lud_profit = lud_profit + ?, stars_deposited = stars_deposited + ? WHERE id = 1",
             (bank_lud_delta, bank_stars_delta),
         )
         conn.commit()
         cur = conn.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,))
-        return cur.fetchone()[0]
+        row = cur.fetchone()
+        return int(row[0]) if row else 0
+
+
+def set_user_balance(user_id: int, new_balance: int) -> int:
+    with get_conn() as conn:
+        conn.execute("UPDATE users SET balance = ? WHERE user_id = ?", (max(0, new_balance), user_id))
+        conn.commit()
+        cur = conn.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,))
+        row = cur.fetchone()
+        return int(row[0]) if row else 0
 
 
 def has_completed_task(user_id: int, task_id: str) -> bool:
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         row = conn.execute(
             "SELECT 1 FROM completed_tasks WHERE user_id = ? AND task_id = ?",
             (user_id, task_id),
@@ -184,7 +224,7 @@ def has_completed_task(user_id: int, task_id: str) -> bool:
 
 
 def mark_task_completed(user_id: int, task_id: str) -> None:
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         conn.execute(
             "INSERT OR IGNORE INTO completed_tasks (user_id, task_id) VALUES (?, ?)",
             (user_id, task_id),
@@ -192,13 +232,14 @@ def mark_task_completed(user_id: int, task_id: str) -> None:
         conn.commit()
 
 
-# === ТЕЛЕГРАМ БОТ ===
+# === КОМАНДИ БОТА ===
 @dp.message(CommandStart())
 async def cmd_start(message: Message) -> None:
     u = message.from_user
+    if not u:
+        return
     _, is_new = ensure_user(u.id, u.username or "", u.full_name)
 
-    # Обробка реферального переходу ?start=ref_123456
     parts = (message.text or "").split(maxsplit=1)
     if is_new and len(parts) > 1 and parts[1].startswith("ref_"):
         raw_ref = parts[1][4:]
@@ -225,39 +266,165 @@ async def cmd_start(message: Message) -> None:
     )
 
 
+# === АДМІН-КОМАНДИ ===
+@dp.message(Command("add_lud"))
+async def cmd_add_lud(message: Message) -> None:
+    if not message.from_user or message.from_user.id != ADMIN_ID:
+        return
+
+    parts = (message.text or "").split()
+    if len(parts) != 3:
+        await message.answer(
+            "Використання: <code>/add_lud USER_ID СУМА</code>\n"
+            "Приклад: <code>/add_lud 1542945643 100</code>"
+        )
+        return
+
+    try:
+        target_id = int(parts[1])
+        amount = int(parts[2])
+    except ValueError:
+        await message.answer("❌ <code>USER_ID</code> та <code>СУМА</code> мають бути числами.")
+        return
+
+    ensure_user(target_id)
+    new_bal = update_balance_and_bank(target_id, user_delta=amount)
+    await message.answer(
+        f"✅ Користувачу <code>{target_id}</code> нараховано <b>{amount:+} LUD</b>.\n"
+        f"Новий баланс: <b>{new_bal} LUD</b>."
+    )
+    try:
+        if amount > 0:
+            await bot.send_message(
+                target_id,
+                f"💎 Вам нараховано <b>+{amount} LUD</b> адміністратором!\n"
+                f"Поточний баланс: <b>{new_bal} LUD</b>.",
+            )
+    except Exception:
+        pass
+
+
+@dp.message(Command("set_lud"))
+async def cmd_set_lud(message: Message) -> None:
+    if not message.from_user or message.from_user.id != ADMIN_ID:
+        return
+
+    parts = (message.text or "").split()
+    if len(parts) != 3:
+        await message.answer("Використання: <code>/set_lud USER_ID НОВИЙ_БАЛАНС</code>")
+        return
+
+    try:
+        target_id = int(parts[1])
+        balance_val = int(parts[2])
+    except ValueError:
+        await message.answer("❌ Значення мають бути цілими числами.")
+        return
+
+    ensure_user(target_id)
+    new_bal = set_user_balance(target_id, balance_val)
+    await message.answer(f"✅ Баланс <code>{target_id}</code> встановлено на <b>{new_bal} LUD</b>.")
+
+
+@dp.message(Command("stats"))
+async def cmd_stats(message: Message) -> None:
+    if not message.from_user or message.from_user.id != ADMIN_ID:
+        return
+
+    with get_conn() as conn:
+        users_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        total_lud = conn.execute("SELECT COALESCE(SUM(balance), 0) FROM users").fetchone()[0]
+        bank = conn.execute("SELECT lud_profit, stars_deposited FROM house_bank WHERE id = 1").fetchone()
+        top_users = conn.execute(
+            "SELECT user_id, username, balance FROM users ORDER BY balance DESC LIMIT 10"
+        ).fetchall()
+
+    lines = [
+        "📊 <b>Статистика qXXice lud</b>",
+        f"👥 Гравців у базі: <b>{users_count}</b>",
+        f"💎 Сумарний баланс гравців: <b>{total_lud} LUD</b>",
+        f"🏦 Профіт банку: <b>{bank[0]} LUD</b> | Депозити: <b>{bank[1]} ⭐</b>",
+        "\n<b>Топ гравців:</b>",
+    ]
+    for uid, uname, bal in top_users:
+        tag = f"@{uname}" if uname else f"<code>{uid}</code>"
+        lines.append(f"• {tag} (<code>{uid}</code>): <b>{bal} LUD</b>")
+
+    await message.answer("\n".join(lines))
+
+
+# === ОПЛАТА TELEGRAM STARS ===
 @dp.pre_checkout_query()
 async def process_pre_checkout(pre_checkout_query: PreCheckoutQuery) -> None:
+    logger.info(f"PreCheckout від {pre_checkout_query.from_user.id}: {pre_checkout_query.invoice_payload}")
     await pre_checkout_query.answer(ok=True)
 
 
 @dp.message(F.successful_payment)
 async def process_successful_payment(message: Message) -> None:
     payment = message.successful_payment
-    if not payment:
+    u = message.from_user
+    if not payment or not u:
         return
+
+    logger.info(
+        f"Successful payment від {u.id}: payload={payment.invoice_payload}, "
+        f"amount={payment.total_amount} {payment.currency}, charge_id={payment.telegram_payment_charge_id}"
+    )
+
     parts = payment.invoice_payload.split(":")
     pack_id = parts[0]
-    if pack_id in STARS_PACKS:
-        lud_amount, stars_amount = STARS_PACKS[pack_id]
-        u = message.from_user
-        ensure_user(u.id, u.username or "", u.full_name)
-        new_bal = update_balance_and_bank(u.id, user_delta=lud_amount, bank_stars_delta=stars_amount)
-        await message.answer(
-            f"✅ <b>Оплата пройшла успішно!</b>\n"
-            f"Нараховано: <b>+{lud_amount} LUD</b>\n"
-            f"Твій баланс: <b>{new_bal} LUD</b>"
+    target_user_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else u.id
+
+    if pack_id not in STARS_PACKS:
+        logger.warning(f"Невідомий pack_id у платежі: {pack_id}")
+        return
+
+    lud_amount, stars_amount = STARS_PACKS[pack_id]
+    charge_id = payment.telegram_payment_charge_id
+
+    with get_conn() as conn:
+        already = conn.execute("SELECT 1 FROM star_payments WHERE charge_id = ?", (charge_id,)).fetchone()
+        if already:
+            return
+        conn.execute(
+            "INSERT INTO star_payments (charge_id, user_id, pack_id, lud_amount, stars_amount) VALUES (?, ?, ?, ?, ?)",
+            (charge_id, target_user_id, pack_id, lud_amount, stars_amount),
         )
+        conn.commit()
+
+    ensure_user(target_user_id, u.username or "", u.full_name)
+    new_bal = update_balance_and_bank(
+        target_user_id,
+        user_delta=lud_amount,
+        bank_stars_delta=stars_amount,
+    )
+
+    await message.answer(
+        f"✅ <b>Оплата пройшла успішно!</b>\n"
+        f"Нараховано: <b>+{lud_amount} LUD</b>\n"
+        f"Твій баланс: <b>{new_bal} LUD</b>"
+    )
+    try:
+        await bot.send_message(
+            ADMIN_ID,
+            f"⭐ <b>Нове поповнення Stars!</b>\n"
+            f"Гравець: @{u.username or 'без_юзернейму'} (<code>{target_user_id}</code>)\n"
+            f"Оплачено: <b>{stars_amount} ⭐</b> → нараховано <b>{lud_amount} LUD</b>",
+        )
+    except Exception:
+        pass
 
 
-# === ПІДТВЕРДЖЕННЯ ЗАЯВКИ НА ВИВІД (АВТО-GIFT) ===
+# === ПІДТВЕРДЖЕННЯ ЗАЯВКИ НА ВИВІД ===
 @dp.callback_query(F.data.startswith("wd_approve:"))
 async def cb_approve_withdraw(callback: CallbackQuery) -> None:
-    if callback.from_user.id != ADMIN_ID:
+    if not callback.from_user or callback.from_user.id != ADMIN_ID:
         await callback.answer("Немає доступу", show_alert=True)
         return
 
     wd_id = int(callback.data.split(":")[1])
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         row = conn.execute(
             "SELECT user_id, username, lud_amount, stars_amount, status FROM withdrawals WHERE id = ?",
             (wd_id,),
@@ -293,11 +460,12 @@ async def cb_approve_withdraw(callback: CallbackQuery) -> None:
         conn.execute("UPDATE withdrawals SET status = 'approved' WHERE id = ?", (wd_id,))
         conn.commit()
 
-    await callback.message.edit_text(
-        f"✅ <b>Заявку #{wd_id} підтверджено!</b>\n"
-        f"Гравець: @{username or user_id}\n"
-        f"Списано: <b>{lud_amount} LUD</b> -> відправлено подарунок за <b>{stars_amount} ⭐</b>."
-    )
+    if callback.message:
+        await callback.message.edit_text(
+            f"✅ <b>Заявку #{wd_id} підтверджено!</b>\n"
+            f"Гравець: @{username or user_id}\n"
+            f"Списано: <b>{lud_amount} LUD</b> → відправлено подарунок за <b>{stars_amount} ⭐</b>."
+        )
     try:
         await bot.send_message(
             user_id,
@@ -312,12 +480,12 @@ async def cb_approve_withdraw(callback: CallbackQuery) -> None:
 
 @dp.callback_query(F.data.startswith("wd_reject:"))
 async def cb_reject_withdraw(callback: CallbackQuery) -> None:
-    if callback.from_user.id != ADMIN_ID:
+    if not callback.from_user or callback.from_user.id != ADMIN_ID:
         await callback.answer("Немає доступу", show_alert=True)
         return
 
     wd_id = int(callback.data.split(":")[1])
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         row = conn.execute(
             "SELECT user_id, username, lud_amount, status FROM withdrawals WHERE id = ?",
             (wd_id,),
@@ -333,10 +501,11 @@ async def cb_reject_withdraw(callback: CallbackQuery) -> None:
 
     update_balance_and_bank(user_id, user_delta=lud_amount)
 
-    await callback.message.edit_text(
-        f"❌ <b>Заявку #{wd_id} відхилено.</b>\n"
-        f"Гравцю @{username or user_id} повернуто <b>{lud_amount} LUD</b> на баланс."
-    )
+    if callback.message:
+        await callback.message.edit_text(
+            f"❌ <b>Заявку #{wd_id} відхилено.</b>\n"
+            f"Гравцю @{username or user_id} повернуто <b>{lud_amount} LUD</b> на баланс."
+        )
     try:
         await bot.send_message(
             user_id,
@@ -399,9 +568,11 @@ async def api_claim_channel_task(request: web.Request) -> web.Response:
     try:
         member = await bot.get_chat_member(chat_id=CHANNEL_CHAT_ID, user_id=user_id)
     except Exception as e:
-        logging.warning(f"Помилка перевірки підписки для {user_id}: {e}")
+        logger.warning(f"Помилка перевірки підписки для {user_id}: {e}")
         return web.json_response(
-            {"error": "Не вдалося перевірити підписку. Переконайтесь, що бот доданий в адміни каналу @shypuchysh."},
+            {
+                "error": "Не вдалося перевірити підписку. Переконайтесь, що новий бот доданий в адміністратори каналу @shypuchysh."
+            },
             status=400,
             headers=cors_headers(),
         )
@@ -499,7 +670,11 @@ async def api_spin_result(request: web.Request) -> web.Response:
 
     current_bal, _ = ensure_user(user_id)
     if current_bal < cost:
-        return web.json_response({"error": "Недостатньо коштів", "balance": current_bal}, status=400, headers=cors_headers())
+        return web.json_response(
+            {"error": "Недостатньо коштів", "balance": current_bal},
+            status=400,
+            headers=cors_headers(),
+        )
 
     net_user = win - cost
     net_bank = cost - win
@@ -522,7 +697,7 @@ async def api_withdraw(request: web.Request) -> web.Response:
         return web.json_response({"error": "Недостатньо LUD на балансі"}, status=400, headers=cors_headers())
 
     new_bal = update_balance_and_bank(user_id, user_delta=-lud_amount)
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_conn() as conn:
         cur = conn.execute(
             "INSERT INTO withdrawals (user_id, username, lud_amount, stars_amount) VALUES (?, ?, ?, ?)",
             (user_id, username, lud_amount, stars_amount),
@@ -542,7 +717,7 @@ async def api_withdraw(request: web.Request) -> web.Response:
         ADMIN_ID,
         f"💸 <b>Нова заявка на вивід #{wd_id}</b>\n\n"
         f"👤 Гравець: @{username or 'без_юзернейму'} (<code>{user_id}</code>)\n"
-        f"💎 Сума: <b>{lud_amount} LUD</b> -> <b>{stars_amount} ⭐</b> (Gift)",
+        f"💎 Сума: <b>{lud_amount} LUD</b> → <b>{stars_amount} ⭐</b> (Gift)",
         reply_markup=kb,
     )
 
@@ -552,9 +727,6 @@ async def api_withdraw(request: web.Request) -> web.Response:
 async def main() -> None:
     global BOT_USERNAME
     init_db()
-    me = await bot.get_me()
-    if me.username:
-        BOT_USERNAME = me.username
 
     app = web.Application()
     app.router.add_route("OPTIONS", "/{tail:.*}", handle_options)
@@ -570,10 +742,22 @@ async def main() -> None:
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
-    logging.info(f"Веб-сервер запущено на порту {PORT}")
+    logger.info(f"Веб-сервер запущено на порту {PORT}")
 
-    await bot.set_my_commands([BotCommand(command="start", description="Запустити бота")])
-    await dp.start_polling(bot)
+    try:
+        me = await bot.get_me()
+        if me.username:
+            BOT_USERNAME = me.username
+        await bot.delete_webhook(drop_pending_updates=True)
+        await bot.set_my_commands(
+            [
+                BotCommand(command="start", description="Запустити бота"),
+            ]
+        )
+        await dp.start_polling(bot, handle_signals=True)
+    finally:
+        await runner.cleanup()
+        await bot.session.close()
 
 
 if __name__ == "__main__":
