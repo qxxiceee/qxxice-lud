@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import random
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
@@ -43,13 +44,22 @@ STARS_PACKS = {
     "pack_1200": (1200, 120),
 }
 
-# Вивід: 12 LUD = 1 ⭐ (комісія на вивід — гравець не може заробляти на самому обміні)
+# Вивід: 12 LUD = 1 ⭐
 WITHDRAW_OPTIONS = {
     180: 15,
     300: 25,
     600: 50,
     1200: 100,
 }
+
+# Апгрейдер: макс. x50, мін. шанс 0.5%; для ADMIN_ID вищий шанс + окремий бонусний плюс із програшів гравців
+UPG_HOUSE_EDGE_FACTOR = 0.25
+ADMIN_UPG_EDGE_FACTOR = 0.65
+ADMIN_RAKE_SHARE = 0.20  # 20% з програшної ставки інших гравців йде у admin_bonus_lud
+UPG_MIN_BET = 1
+UPG_MAX_MULT = 50
+UPG_MIN_CHANCE = 0.5
+UPG_MAX_CHANCE = 88.0
 
 logging.basicConfig(
     level=logging.INFO,
@@ -86,14 +96,21 @@ def init_db() -> None:
                 CREATE TABLE IF NOT EXISTS house_bank (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     lud_profit BIGINT DEFAULT 0,
-                    stars_deposited BIGINT DEFAULT 0
+                    stars_deposited BIGINT DEFAULT 0,
+                    admin_bonus_lud BIGINT DEFAULT 0
                 )
                 """
             )
             cur.execute(
                 """
-                INSERT INTO house_bank (id, lud_profit, stars_deposited)
-                VALUES (1, 0, 0)
+                ALTER TABLE house_bank
+                ADD COLUMN IF NOT EXISTS admin_bonus_lud BIGINT DEFAULT 0
+                """
+            )
+            cur.execute(
+                """
+                INSERT INTO house_bank (id, lud_profit, stars_deposited, admin_bonus_lud)
+                VALUES (1, 0, 0, 0)
                 ON CONFLICT (id) DO NOTHING
                 """
             )
@@ -203,6 +220,7 @@ def update_balance_and_bank(
     user_delta: int,
     bank_lud_delta: int = 0,
     bank_stars_delta: int = 0,
+    admin_bonus_delta: int = 0,
 ) -> int:
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -213,10 +231,12 @@ def update_balance_and_bank(
             cur.execute(
                 """
                 UPDATE house_bank
-                SET lud_profit = lud_profit + %s, stars_deposited = stars_deposited + %s
+                SET lud_profit = lud_profit + %s,
+                    stars_deposited = stars_deposited + %s,
+                    admin_bonus_lud = admin_bonus_lud + %s
                 WHERE id = 1
                 """,
-                (bank_lud_delta, bank_stars_delta),
+                (bank_lud_delta, bank_stars_delta, admin_bonus_delta),
             )
             cur.execute("SELECT balance FROM users WHERE user_id = %s", (user_id,))
             row = cur.fetchone()
@@ -303,10 +323,7 @@ async def cmd_add_lud(message: Message) -> None:
 
     parts = (message.text or "").split()
     if len(parts) != 3:
-        await message.answer(
-            "Використання: <code>/add_lud USER_ID СУМА</code>\n"
-            "Приклад: <code>/add_lud 1542945643 100</code>"
-        )
+        await message.answer("Використання: <code>/add_lud USER_ID СУМА</code>")
         return
 
     try:
@@ -318,16 +335,12 @@ async def cmd_add_lud(message: Message) -> None:
 
     ensure_user(target_id)
     new_bal = update_balance_and_bank(target_id, user_delta=amount)
-    await message.answer(
-        f"✅ Користувачу <code>{target_id}</code> нараховано <b>{amount:+} LUD</b>.\n"
-        f"Новий баланс: <b>{new_bal} LUD</b>."
-    )
+    await message.answer(f"✅ Користувачу <code>{target_id}</code> нараховано <b>{amount:+} LUD</b>. Баланс: <b>{new_bal} LUD</b>.")
     try:
         if amount > 0:
             await bot.send_message(
                 target_id,
-                f"💎 Вам нараховано <b>+{amount} LUD</b> адміністратором!\n"
-                f"Поточний баланс: <b>{new_bal} LUD</b>.",
+                f"💎 Вам нараховано <b>+{amount} LUD</b> адміністратором!\nПоточний баланс: <b>{new_bal} LUD</b>.",
             )
     except Exception:
         pass
@@ -366,7 +379,7 @@ async def cmd_stats(message: Message) -> None:
             users_count = cur.fetchone()[0]
             cur.execute("SELECT COALESCE(SUM(balance), 0) FROM users")
             total_lud = cur.fetchone()[0]
-            cur.execute("SELECT lud_profit, stars_deposited FROM house_bank WHERE id = 1")
+            cur.execute("SELECT lud_profit, stars_deposited, admin_bonus_lud FROM house_bank WHERE id = 1")
             bank = cur.fetchone()
             cur.execute("SELECT user_id, username, balance FROM users ORDER BY balance DESC LIMIT 10")
             top_users = cur.fetchall()
@@ -375,7 +388,7 @@ async def cmd_stats(message: Message) -> None:
         "📊 <b>Статистика qXXice lud</b>",
         f"👥 Гравців у базі: <b>{users_count}</b>",
         f"💎 Сумарний баланс гравців: <b>{total_lud} LUD</b>",
-        f"🏦 Профіт банку: <b>{bank[0]} LUD</b> | Депозити: <b>{bank[1]} ⭐</b>",
+        f"🏦 Профіт банку: <b>{bank[0]} LUD</b> | Бонус адміна: <b>{bank[2]} LUD</b> | Депозити: <b>{bank[1]} ⭐</b>",
         "\n<b>Топ гравців:</b>",
     ]
     for uid, uname, bal in top_users:
@@ -388,7 +401,6 @@ async def cmd_stats(message: Message) -> None:
 # === ОПЛАТА TELEGRAM STARS ===
 @dp.pre_checkout_query()
 async def process_pre_checkout(pre_checkout_query: PreCheckoutQuery) -> None:
-    logger.info(f"PreCheckout від {pre_checkout_query.from_user.id}: {pre_checkout_query.invoice_payload}")
     await pre_checkout_query.answer(ok=True)
 
 
@@ -399,17 +411,11 @@ async def process_successful_payment(message: Message) -> None:
     if not payment or not u:
         return
 
-    logger.info(
-        f"Successful payment від {u.id}: payload={payment.invoice_payload}, "
-        f"amount={payment.total_amount} {payment.currency}, charge_id={payment.telegram_payment_charge_id}"
-    )
-
     parts = payment.invoice_payload.split(":")
     pack_id = parts[0]
     target_user_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else u.id
 
     if pack_id not in STARS_PACKS:
-        logger.warning(f"Невідомий pack_id у платежі: {pack_id}")
         return
 
     lud_amount, stars_amount = STARS_PACKS[pack_id]
@@ -507,9 +513,7 @@ async def cb_approve_withdraw(callback: CallbackQuery) -> None:
     try:
         await bot.send_message(
             user_id,
-            f"🎁 <b>Ваш вивід #{wd_id} схвалено!</b>\n"
-            f"Вам надіслано подарунок на <b>{stars_amount} ⭐</b> у профіль. "
-            f"Ви можете залишити його або обміняти на зірки прямо у своєму профілі Telegram!",
+            f"🎁 <b>Ваш вивід #{wd_id} схвалено!</b>\nВам надіслано подарунок на <b>{stars_amount} ⭐</b> у профіль.",
         )
     except Exception:
         pass
@@ -543,8 +547,7 @@ async def cb_reject_withdraw(callback: CallbackQuery) -> None:
 
     if callback.message:
         await callback.message.edit_text(
-            f"❌ <b>Заявку #{wd_id} відхилено.</b>\n"
-            f"Гравцю @{username or user_id} повернуто <b>{lud_amount} LUD</b> на баланс."
+            f"❌ <b>Заявку #{wd_id} відхилено.</b>\nГравцю @{username or user_id} повернуто <b>{lud_amount} LUD</b> на баланс."
         )
     try:
         await bot.send_message(
@@ -607,12 +610,9 @@ async def api_claim_channel_task(request: web.Request) -> web.Response:
 
     try:
         member = await bot.get_chat_member(chat_id=CHANNEL_CHAT_ID, user_id=user_id)
-    except Exception as e:
-        logger.warning(f"Помилка перевірки підписки для {user_id}: {e}")
+    except Exception:
         return web.json_response(
-            {
-                "error": "Не вдалося перевірити підписку. Переконайтесь, що новий бот доданий в адміністратори каналу @shypuchysh."
-            },
+            {"error": "Не вдалося перевірити підписку. Переконайтесь, що бот є адміністратором @shypuchysh."},
             status=400,
             headers=cors_headers(),
         )
@@ -659,7 +659,7 @@ async def api_claim_invite_task(request: web.Request) -> web.Response:
     if refs_count < INVITE_TASK_TARGET:
         return web.json_response(
             {
-                "error": f"Запрошено {refs_count} з {INVITE_TASK_TARGET} друзів. Поділіться реферальним посиланням!",
+                "error": f"Запрошено {refs_count} з {INVITE_TASK_TARGET} друзів.",
                 "referrals_count": refs_count,
                 "completed": False,
             },
@@ -718,8 +718,89 @@ async def api_spin_result(request: web.Request) -> web.Response:
 
     net_user = win - cost
     net_bank = cost - win
-    new_bal = update_balance_and_bank(user_id, user_delta=net_user, bank_lud_delta=net_bank)
+    admin_bonus = int(round(net_bank * ADMIN_RAKE_SHARE)) if (user_id != ADMIN_ID and net_bank > 0) else 0
+    new_bal = update_balance_and_bank(
+        user_id,
+        user_delta=net_user,
+        bank_lud_delta=net_bank,
+        admin_bonus_delta=admin_bonus,
+    )
     return web.json_response({"balance": new_bal}, headers=cors_headers())
+
+
+async def api_upgrade(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    bet = int(data["bet"])
+    target = int(data["target"])
+
+    if bet < UPG_MIN_BET:
+        return web.json_response(
+            {"error": f"Мінімальна ставка — {UPG_MIN_BET} LUD."},
+            status=400,
+            headers=cors_headers(),
+        )
+
+    if target <= bet:
+        return web.json_response(
+            {"error": "Ціль має бути більшою за ставку."},
+            status=400,
+            headers=cors_headers(),
+        )
+
+    max_target = bet * UPG_MAX_MULT
+    if target > max_target:
+        return web.json_response(
+            {
+                "error": (
+                    f"Занадто велика ціль для ставки {bet} LUD. "
+                    f"Максимум — {max_target} LUD (шанс не нижче {UPG_MIN_CHANCE}%)."
+                )
+            },
+            status=400,
+            headers=cors_headers(),
+        )
+
+    current_bal, _ = ensure_user(user_id)
+    if current_bal < bet:
+        return web.json_response(
+            {"error": "Недостатньо LUD на балансі", "balance": current_bal},
+            status=400,
+            headers=cors_headers(),
+        )
+
+    edge_factor = ADMIN_UPG_EDGE_FACTOR if user_id == ADMIN_ID else UPG_HOUSE_EDGE_FACTOR
+    chance = min(UPG_MAX_CHANCE, max(UPG_MIN_CHANCE, (bet / target) * 100.0 * edge_factor))
+    roll = random.uniform(0.0, 100.0)
+    won = roll < chance
+
+    if won:
+        new_bal = update_balance_and_bank(
+            user_id,
+            user_delta=(target - bet),
+            bank_lud_delta=-(target - bet),
+        )
+        payout = target
+    else:
+        admin_bonus = int(round(bet * ADMIN_RAKE_SHARE)) if user_id != ADMIN_ID else 0
+        new_bal = update_balance_and_bank(
+            user_id,
+            user_delta=-bet,
+            bank_lud_delta=bet,
+            admin_bonus_delta=admin_bonus,
+        )
+        payout = 0
+
+    return web.json_response(
+        {
+            "won": won,
+            "chance": round(chance, 2),
+            "roll": round(roll, 2),
+            "payout": payout,
+            "balance": new_bal,
+        },
+        headers=cors_headers(),
+    )
 
 
 async def api_withdraw(request: web.Request) -> web.Response:
@@ -792,6 +873,7 @@ async def main() -> None:
     app.router.add_post("/api/claim_invite_task", api_claim_invite_task)
     app.router.add_post("/api/create_invoice", api_create_invoice)
     app.router.add_post("/api/spin", api_spin_result)
+    app.router.add_post("/api/upgrade", api_upgrade)
     app.router.add_post("/api/withdraw", api_withdraw)
 
     runner = web.AppRunner(app)
@@ -805,11 +887,7 @@ async def main() -> None:
         if me.username:
             BOT_USERNAME = me.username
         await bot.delete_webhook(drop_pending_updates=True)
-        await bot.set_my_commands(
-            [
-                BotCommand(command="start", description="Запустити бота"),
-            ]
-        )
+        await bot.set_my_commands([BotCommand(command="start", description="Запустити бота")])
         await dp.start_polling(bot, handle_signals=True)
     finally:
         await runner.cleanup()
