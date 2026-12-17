@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import os
-import sqlite3
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
@@ -17,6 +16,7 @@ from aiogram.types import (
     PreCheckoutQuery,
     WebAppInfo,
 )
+import psycopg
 
 # === НАЛАШТУВАННЯ ===
 BOT_TOKEN = os.getenv("BOT_TOKEN", "8803428469:AAH55uZ2Gdb0C0RPaC8qh7RPqBeTvbdR0QM").strip()
@@ -24,6 +24,7 @@ ADMIN_ID = int(os.getenv("ADMIN_ID", "1579458167"))
 CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/shypuchysh").strip()
 CHANNEL_CHAT_ID = os.getenv("CHANNEL_CHAT_ID", "@shypuchysh").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://qxxice-lud.onrender.com").strip().rstrip("/")
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
 CHANNEL_TASK_ID = "sub_shypuchysh"
 CHANNEL_TASK_REWARD = 25
@@ -32,7 +33,6 @@ INVITE_TASK_ID = "invite_5_friends"
 INVITE_TASK_TARGET = 5
 INVITE_TASK_REWARD = 25
 
-DB_PATH = os.getenv("DB_PATH", "bot.db")
 PORT = int(os.getenv("PORT", "8080"))
 BOT_USERNAME = "qxxice_bot"
 
@@ -61,132 +61,141 @@ bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTM
 dp = Dispatcher()
 
 
-# === БАЗА ДАНИХ ===
-def get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH, timeout=15)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    return conn
+# === БАЗА ДАНИХ (POSTGRESQL) ===
+def get_conn() -> psycopg.Connection:
+    if not DATABASE_URL:
+        raise RuntimeError("Не задано змінну середовища DATABASE_URL для підключення до PostgreSQL.")
+    return psycopg.connect(DATABASE_URL, autocommit=False)
 
 
 def init_db() -> None:
     with get_conn() as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                user_id INTEGER PRIMARY KEY,
-                username TEXT,
-                full_name TEXT,
-                balance INTEGER DEFAULT 0
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    user_id BIGINT PRIMARY KEY,
+                    username TEXT,
+                    full_name TEXT,
+                    balance BIGINT DEFAULT 0
+                )
+                """
             )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS house_bank (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                lud_profit INTEGER DEFAULT 0,
-                stars_deposited INTEGER DEFAULT 0
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS house_bank (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    lud_profit BIGINT DEFAULT 0,
+                    stars_deposited BIGINT DEFAULT 0
+                )
+                """
             )
-            """
-        )
-        conn.execute(
-            "INSERT OR IGNORE INTO house_bank (id, lud_profit, stars_deposited) VALUES (1, 0, 0)"
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS withdrawals (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                username TEXT,
-                lud_amount INTEGER,
-                stars_amount INTEGER,
-                status TEXT DEFAULT 'pending'
+            cur.execute(
+                """
+                INSERT INTO house_bank (id, lud_profit, stars_deposited)
+                VALUES (1, 0, 0)
+                ON CONFLICT (id) DO NOTHING
+                """
             )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS completed_tasks (
-                user_id INTEGER,
-                task_id TEXT,
-                PRIMARY KEY (user_id, task_id)
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS withdrawals (
+                    id BIGSERIAL PRIMARY KEY,
+                    user_id BIGINT,
+                    username TEXT,
+                    lud_amount BIGINT,
+                    stars_amount BIGINT,
+                    status TEXT DEFAULT 'pending'
+                )
+                """
             )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS referrals (
-                invited_user_id INTEGER PRIMARY KEY,
-                inviter_user_id INTEGER
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS completed_tasks (
+                    user_id BIGINT,
+                    task_id TEXT,
+                    PRIMARY KEY (user_id, task_id)
+                )
+                """
             )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS star_payments (
-                charge_id TEXT PRIMARY KEY,
-                user_id INTEGER,
-                pack_id TEXT,
-                lud_amount INTEGER,
-                stars_amount INTEGER,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS referrals (
+                    invited_user_id BIGINT PRIMARY KEY,
+                    inviter_user_id BIGINT
+                )
+                """
             )
-            """
-        )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS star_payments (
+                    charge_id TEXT PRIMARY KEY,
+                    user_id BIGINT,
+                    pack_id TEXT,
+                    lud_amount BIGINT,
+                    stars_amount BIGINT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
         conn.commit()
 
 
 def ensure_user(user_id: int, username: str = "", full_name: str = "Гравець") -> tuple[int, bool]:
     with get_conn() as conn:
-        cur = conn.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,))
-        row = cur.fetchone()
-        if row is None:
-            conn.execute(
-                "INSERT INTO users (user_id, username, full_name, balance) VALUES (?, ?, ?, 0)",
-                (user_id, username, full_name),
-            )
-            conn.commit()
-            return 0, True
-        if username or (full_name and full_name != "Гравець"):
-            conn.execute(
-                """
-                UPDATE users
-                SET username = CASE WHEN ? != '' THEN ? ELSE username END,
-                    full_name = CASE WHEN ? != 'Гравець' AND ? != '' THEN ? ELSE full_name END
-                WHERE user_id = ?
-                """,
-                (username, username, full_name, full_name, full_name, user_id),
-            )
-            conn.commit()
-        return int(row[0]), False
+        with conn.cursor() as cur:
+            cur.execute("SELECT balance FROM users WHERE user_id = %s", (user_id,))
+            row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    "INSERT INTO users (user_id, username, full_name, balance) VALUES (%s, %s, %s, 0)",
+                    (user_id, username, full_name),
+                )
+                conn.commit()
+                return 0, True
+
+            if username or (full_name and full_name != "Гравець"):
+                cur.execute(
+                    """
+                    UPDATE users
+                    SET username = CASE WHEN %s != '' THEN %s ELSE username END,
+                        full_name = CASE WHEN %s != 'Гравець' AND %s != '' THEN %s ELSE full_name END
+                    WHERE user_id = %s
+                    """,
+                    (username, username, full_name, full_name, full_name, user_id),
+                )
+                conn.commit()
+            return int(row[0]), False
 
 
 def register_referral(invited_user_id: int, inviter_user_id: int) -> bool:
     if invited_user_id == inviter_user_id:
         return False
     with get_conn() as conn:
-        inviter_exists = conn.execute(
-            "SELECT 1 FROM users WHERE user_id = ?",
-            (inviter_user_id,),
-        ).fetchone()
-        if not inviter_exists:
-            return False
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM users WHERE user_id = %s", (inviter_user_id,))
+            if not cur.fetchone():
+                return False
 
-        cur = conn.execute(
-            "INSERT OR IGNORE INTO referrals (invited_user_id, inviter_user_id) VALUES (?, ?)",
-            (invited_user_id, inviter_user_id),
-        )
+            cur.execute(
+                """
+                INSERT INTO referrals (invited_user_id, inviter_user_id)
+                VALUES (%s, %s)
+                ON CONFLICT (invited_user_id) DO NOTHING
+                """,
+                (invited_user_id, inviter_user_id),
+            )
+            inserted = cur.rowcount > 0
         conn.commit()
-        return cur.rowcount > 0
+        return inserted
 
 
 def get_referrals_count(user_id: int) -> int:
     with get_conn() as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) FROM referrals WHERE inviter_user_id = ?",
-            (user_id,),
-        ).fetchone()
-        return int(row[0]) if row else 0
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM referrals WHERE inviter_user_id = %s", (user_id,))
+            row = cur.fetchone()
+            return int(row[0]) if row else 0
 
 
 def update_balance_and_bank(
@@ -196,41 +205,59 @@ def update_balance_and_bank(
     bank_stars_delta: int = 0,
 ) -> int:
     with get_conn() as conn:
-        conn.execute("UPDATE users SET balance = MAX(0, balance + ?) WHERE user_id = ?", (user_delta, user_id))
-        conn.execute(
-            "UPDATE house_bank SET lud_profit = lud_profit + ?, stars_deposited = stars_deposited + ? WHERE id = 1",
-            (bank_lud_delta, bank_stars_delta),
-        )
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE users SET balance = GREATEST(0, balance + %s) WHERE user_id = %s",
+                (user_delta, user_id),
+            )
+            cur.execute(
+                """
+                UPDATE house_bank
+                SET lud_profit = lud_profit + %s, stars_deposited = stars_deposited + %s
+                WHERE id = 1
+                """,
+                (bank_lud_delta, bank_stars_delta),
+            )
+            cur.execute("SELECT balance FROM users WHERE user_id = %s", (user_id,))
+            row = cur.fetchone()
         conn.commit()
-        cur = conn.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,))
-        row = cur.fetchone()
         return int(row[0]) if row else 0
 
 
 def set_user_balance(user_id: int, new_balance: int) -> int:
     with get_conn() as conn:
-        conn.execute("UPDATE users SET balance = ? WHERE user_id = ?", (max(0, new_balance), user_id))
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE users SET balance = %s WHERE user_id = %s",
+                (max(0, new_balance), user_id),
+            )
+            cur.execute("SELECT balance FROM users WHERE user_id = %s", (user_id,))
+            row = cur.fetchone()
         conn.commit()
-        cur = conn.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,))
-        row = cur.fetchone()
         return int(row[0]) if row else 0
 
 
 def has_completed_task(user_id: int, task_id: str) -> bool:
     with get_conn() as conn:
-        row = conn.execute(
-            "SELECT 1 FROM completed_tasks WHERE user_id = ? AND task_id = ?",
-            (user_id, task_id),
-        ).fetchone()
-        return row is not None
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM completed_tasks WHERE user_id = %s AND task_id = %s",
+                (user_id, task_id),
+            )
+            return cur.fetchone() is not None
 
 
 def mark_task_completed(user_id: int, task_id: str) -> None:
     with get_conn() as conn:
-        conn.execute(
-            "INSERT OR IGNORE INTO completed_tasks (user_id, task_id) VALUES (?, ?)",
-            (user_id, task_id),
-        )
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO completed_tasks (user_id, task_id)
+                VALUES (%s, %s)
+                ON CONFLICT (user_id, task_id) DO NOTHING
+                """,
+                (user_id, task_id),
+            )
         conn.commit()
 
 
@@ -334,12 +361,15 @@ async def cmd_stats(message: Message) -> None:
         return
 
     with get_conn() as conn:
-        users_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        total_lud = conn.execute("SELECT COALESCE(SUM(balance), 0) FROM users").fetchone()[0]
-        bank = conn.execute("SELECT lud_profit, stars_deposited FROM house_bank WHERE id = 1").fetchone()
-        top_users = conn.execute(
-            "SELECT user_id, username, balance FROM users ORDER BY balance DESC LIMIT 10"
-        ).fetchall()
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM users")
+            users_count = cur.fetchone()[0]
+            cur.execute("SELECT COALESCE(SUM(balance), 0) FROM users")
+            total_lud = cur.fetchone()[0]
+            cur.execute("SELECT lud_profit, stars_deposited FROM house_bank WHERE id = 1")
+            bank = cur.fetchone()
+            cur.execute("SELECT user_id, username, balance FROM users ORDER BY balance DESC LIMIT 10")
+            top_users = cur.fetchall()
 
     lines = [
         "📊 <b>Статистика qXXice lud</b>",
@@ -386,13 +416,17 @@ async def process_successful_payment(message: Message) -> None:
     charge_id = payment.telegram_payment_charge_id
 
     with get_conn() as conn:
-        already = conn.execute("SELECT 1 FROM star_payments WHERE charge_id = ?", (charge_id,)).fetchone()
-        if already:
-            return
-        conn.execute(
-            "INSERT INTO star_payments (charge_id, user_id, pack_id, lud_amount, stars_amount) VALUES (?, ?, ?, ?, ?)",
-            (charge_id, target_user_id, pack_id, lud_amount, stars_amount),
-        )
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM star_payments WHERE charge_id = %s", (charge_id,))
+            if cur.fetchone():
+                return
+            cur.execute(
+                """
+                INSERT INTO star_payments (charge_id, user_id, pack_id, lud_amount, stars_amount)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (charge_id, target_user_id, pack_id, lud_amount, stars_amount),
+            )
         conn.commit()
 
     ensure_user(target_user_id, u.username or "", u.full_name)
@@ -427,39 +461,41 @@ async def cb_approve_withdraw(callback: CallbackQuery) -> None:
 
     wd_id = int(callback.data.split(":")[1])
     with get_conn() as conn:
-        row = conn.execute(
-            "SELECT user_id, username, lud_amount, stars_amount, status FROM withdrawals WHERE id = ?",
-            (wd_id,),
-        ).fetchone()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT user_id, username, lud_amount, stars_amount, status FROM withdrawals WHERE id = %s",
+                (wd_id,),
+            )
+            row = cur.fetchone()
 
-        if not row or row[4] != "pending":
-            await callback.answer("Заявку вже оброблено!", show_alert=True)
-            return
-
-        user_id, username, lud_amount, stars_amount, _ = row
-
-        try:
-            gifts_obj = await bot.get_available_gifts()
-            matching_gifts = [g for g in gifts_obj.gifts if g.star_count == stars_amount]
-            if not matching_gifts:
-                affordable = [g for g in gifts_obj.gifts if g.star_count <= stars_amount]
-                matching_gifts = sorted(affordable, key=lambda x: x.star_count, reverse=True)
-
-            if not matching_gifts:
-                await callback.answer("Не знайдено відповідного Gift на цю суму зірок!", show_alert=True)
+            if not row or row[4] != "pending":
+                await callback.answer("Заявку вже оброблено!", show_alert=True)
                 return
 
-            chosen_gift = matching_gifts[0]
-            await bot.send_gift(
-                user_id=user_id,
-                gift_id=chosen_gift.id,
-                text=f"Вивід {lud_amount} LUD із qXXice lud 🎉",
-            )
-        except Exception as e:
-            await callback.answer(f"Помилка відправки Gift: {e}", show_alert=True)
-            return
+            user_id, username, lud_amount, stars_amount, _ = row
 
-        conn.execute("UPDATE withdrawals SET status = 'approved' WHERE id = ?", (wd_id,))
+            try:
+                gifts_obj = await bot.get_available_gifts()
+                matching_gifts = [g for g in gifts_obj.gifts if g.star_count == stars_amount]
+                if not matching_gifts:
+                    affordable = [g for g in gifts_obj.gifts if g.star_count <= stars_amount]
+                    matching_gifts = sorted(affordable, key=lambda x: x.star_count, reverse=True)
+
+                if not matching_gifts:
+                    await callback.answer("Не знайдено відповідного Gift на цю суму зірок!", show_alert=True)
+                    return
+
+                chosen_gift = matching_gifts[0]
+                await bot.send_gift(
+                    user_id=user_id,
+                    gift_id=chosen_gift.id,
+                    text=f"Вивід {lud_amount} LUD із qXXice lud 🎉",
+                )
+            except Exception as e:
+                await callback.answer(f"Помилка відправки Gift: {e}", show_alert=True)
+                return
+
+            cur.execute("UPDATE withdrawals SET status = 'approved' WHERE id = %s", (wd_id,))
         conn.commit()
 
     if callback.message:
@@ -488,17 +524,19 @@ async def cb_reject_withdraw(callback: CallbackQuery) -> None:
 
     wd_id = int(callback.data.split(":")[1])
     with get_conn() as conn:
-        row = conn.execute(
-            "SELECT user_id, username, lud_amount, status FROM withdrawals WHERE id = ?",
-            (wd_id,),
-        ).fetchone()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT user_id, username, lud_amount, status FROM withdrawals WHERE id = %s",
+                (wd_id,),
+            )
+            row = cur.fetchone()
 
-        if not row or row[3] != "pending":
-            await callback.answer("Заявку вже оброблено!", show_alert=True)
-            return
+            if not row or row[3] != "pending":
+                await callback.answer("Заявку вже оброблено!", show_alert=True)
+                return
 
-        user_id, username, lud_amount, _ = row
-        conn.execute("UPDATE withdrawals SET status = 'rejected' WHERE id = ?", (wd_id,))
+            user_id, username, lud_amount, _ = row
+            cur.execute("UPDATE withdrawals SET status = 'rejected' WHERE id = %s", (wd_id,))
         conn.commit()
 
     update_balance_and_bank(user_id, user_delta=lud_amount)
@@ -699,10 +737,9 @@ async def api_withdraw(request: web.Request) -> web.Response:
         return web.json_response({"error": "Недостатньо LUD на балансі"}, status=400, headers=cors_headers())
 
     with get_conn() as conn:
-        paid_row = conn.execute(
-            "SELECT COUNT(*) FROM star_payments WHERE user_id = ?",
-            (user_id,),
-        ).fetchone()
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM star_payments WHERE user_id = %s", (user_id,))
+            paid_row = cur.fetchone()
     if not paid_row or paid_row[0] == 0:
         return web.json_response(
             {"error": "Вивід доступний після хоча б одного поповнення Stars!"},
@@ -712,11 +749,16 @@ async def api_withdraw(request: web.Request) -> web.Response:
 
     new_bal = update_balance_and_bank(user_id, user_delta=-lud_amount)
     with get_conn() as conn:
-        cur = conn.execute(
-            "INSERT INTO withdrawals (user_id, username, lud_amount, stars_amount) VALUES (?, ?, ?, ?)",
-            (user_id, username, lud_amount, stars_amount),
-        )
-        wd_id = cur.lastrowid
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO withdrawals (user_id, username, lud_amount, stars_amount)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id
+                """,
+                (user_id, username, lud_amount, stars_amount),
+            )
+            wd_id = cur.fetchone()[0]
         conn.commit()
 
     kb = InlineKeyboardMarkup(
