@@ -611,27 +611,27 @@
                 icon: "🎁",
                 price: 50,
                 items: [
-                    { amount: 10,  weight: 56,   rarity: "industrial", icon: "🔵", label: "Ширпотреб" },
-                    { amount: 50,  weight: 25,   rarity: "milspec",    icon: "🔷", label: "Армійський" },
-                    { amount: 100, weight: 12,   rarity: "restricted", icon: "🟣", label: "Заборонений" },
-                    { amount: 200, weight: 5,    rarity: "classified", icon: "🩷", label: "Засекречений" },
-                    { amount: 350, weight: 1.5,  rarity: "covert",     icon: "🔴", label: "Таємний" },
-                    { amount: 500, weight: 0.5,  rarity: "gold",       icon: "👑", label: "Рідкісний" }
+                    { amount: 20,  weight: 60,   rarity: "industrial", icon: "🔵", label: "Ширпотреб" },
+                    { amount: 50,  weight: 26,   rarity: "milspec",    icon: "🔷", label: "Армійський" },
+                    { amount: 100, weight: 10,   rarity: "restricted", icon: "🟣", label: "Заборонений" },
+                    { amount: 200, weight: 3,    rarity: "classified", icon: "🩷", label: "Засекречений" },
+                    { amount: 350, weight: 0.7,  rarity: "covert",     icon: "🔴", label: "Таємний" },
+                    { amount: 500, weight: 0.3,  rarity: "gold",       icon: "👑", label: "Рідкісний" }
                 ]
             }
         ];
 
         const STARS_PACKAGES = [
             { id: "pack_100",  lud: 100,  stars: 10 },
-            { id: "pack_500",  lud: 500,  stars: 45 },
-            { id: "pack_1500", lud: 1500, stars: 120 }
+            { id: "pack_500",  lud: 500,  stars: 50 },
+            { id: "pack_1200", lud: 1200, stars: 120 }
         ];
 
         const WITHDRAW_OPTIONS = [
-            { lud: 150,  stars: 15 },
-            { lud: 250,  stars: 25 },
-            { lud: 500,  stars: 50 },
-            { lud: 1000, stars: 100 }
+            { lud: 180,  stars: 15 },
+            { lud: 300,  stars: 25 },
+            { lud: 600,  stars: 50 },
+            { lud: 1200, stars: 100 }
         ];
 
         let balance = 0;
@@ -1091,16 +1091,13 @@
                     })
                 });
                 const data = await res.json();
-                if (!data.invoice_link) {
-                    showModal("⚠️", "Помилка", data.error || "Не вдалося створити рахунок.");
-                    return;
-                }
-
                 if (tg && tg.openInvoice) {
                     tg.openInvoice(data.invoice_link, async function(status) {
                         if (status === "paid") {
-                            await syncUserBalance();
-                            showModal("✅", "Оплата успішна!", "Баланс LUD поповнено!");
+                            setTimeout(async () => {
+                                await syncUserBalance();
+                                showModal("✅", "Оплата успішна!", "Баланс LUD поповнено!");
+                            }, 1500);
                         }
                     });
                 } else {

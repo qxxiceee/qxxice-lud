@@ -36,17 +36,19 @@ DB_PATH = os.getenv("DB_PATH", "bot.db")
 PORT = int(os.getenv("PORT", "8080"))
 BOT_USERNAME = "qxxice_bot"
 
+# Поповнення: 10 LUD = 1 ⭐
 STARS_PACKS = {
     "pack_100": (100, 10),
-    "pack_500": (500, 45),
-    "pack_1500": (1500, 120),
+    "pack_500": (500, 50),
+    "pack_1200": (1200, 120),
 }
 
+# Вивід: 12 LUD = 1 ⭐ (комісія на вивід — гравець не може заробляти на самому обміні)
 WITHDRAW_OPTIONS = {
-    150: 15,
-    250: 25,
-    500: 50,
-    1000: 100,
+    180: 15,
+    300: 25,
+    600: 50,
+    1200: 100,
 }
 
 logging.basicConfig(
@@ -695,6 +697,18 @@ async def api_withdraw(request: web.Request) -> web.Response:
     current_bal, _ = ensure_user(user_id, username)
     if current_bal < lud_amount:
         return web.json_response({"error": "Недостатньо LUD на балансі"}, status=400, headers=cors_headers())
+
+    with get_conn() as conn:
+        paid_row = conn.execute(
+            "SELECT COUNT(*) FROM star_payments WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+    if not paid_row or paid_row[0] == 0:
+        return web.json_response(
+            {"error": "Вивід доступний після хоча б одного поповнення Stars!"},
+            status=400,
+            headers=cors_headers(),
+        )
 
     new_bal = update_balance_and_bank(user_id, user_delta=-lud_amount)
     with get_conn() as conn:
