@@ -487,6 +487,64 @@
             line-height: 1.35;
         }
 
+        /* === МІНИ (MINES) === */
+        .mines-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #101322;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .mines-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .mine-cell {
+            aspect-ratio: 1 / 1;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: linear-gradient(145deg, #252c4a, #171c31);
+            color: #fff;
+            font-size: 24px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+
+        .mine-cell:active { transform: scale(0.94); }
+
+        .mine-cell.safe {
+            background: linear-gradient(145deg, #065f46, #047857);
+            border-color: #34d399;
+            box-shadow: 0 0 12px rgba(52, 211, 153, 0.35);
+        }
+
+        .mine-cell.boom {
+            background: linear-gradient(145deg, #991b1b, #7f1d1d);
+            border-color: #f87171;
+            box-shadow: 0 0 14px rgba(248, 113, 113, 0.45);
+        }
+
+        .mine-cell.reveal-mine {
+            background: #2b1820;
+            border-color: rgba(248, 113, 113, 0.4);
+            opacity: 0.85;
+        }
+
+        .mine-cell:disabled { cursor: default; }
+
         .action-row {
             display: grid;
             grid-template-columns: 1.5fr 1fr;
@@ -826,6 +884,50 @@
                     <button class="btn-demo" onclick="openFutureSkinModal()">🎒 Скіни (скоро)</button>
                 </div>
             </div>
+
+            <!-- МІНИ (MINES) -->
+            <div id="view-mines" class="subview">
+                <div class="sub-header">
+                    <button class="back-btn" id="btn-back-mines" onclick="openGamesView('games-list')">← Назад</button>
+                    <div style="font-weight: 800; font-size: 15px;">💣 Міни</div>
+                    <button class="info-btn" onclick="openMinesInfoModal()">ℹ️</button>
+                </div>
+
+                <div class="case-room">
+                    <div class="mines-stats">
+                        <span>Множник: <strong style="color:#fde047;" id="mines-mult">×1.00</strong></span>
+                        <span>Виграш: <strong style="color:#34d399;" id="mines-potential">0 LUD</strong></span>
+                    </div>
+
+                    <div class="mines-grid" id="mines-grid"></div>
+
+                    <div class="rubup-pair" style="grid-template-columns: 1fr 1fr; margin-bottom:10px;">
+                        <div class="rubup-box">
+                            <div class="head">Ставка (20–200 LUD)</div>
+                            <div class="rubup-box-row">
+                                <span class="rubup-box-icon">💎</span>
+                                <input type="number" id="mines-bet-input" min="20" max="200" step="1" value="20">
+                            </div>
+                        </div>
+                        <div class="rubup-box">
+                            <div class="head">Кількість мін</div>
+                            <div class="rubup-chips-row" style="margin:0;padding:0;gap:5px;" id="mines-count-chips">
+                                <button type="button" class="rubup-chip" style="padding:6px 9px;" onclick="setMinesCount(3, this)">3</button>
+                                <button type="button" class="rubup-chip active" style="padding:6px 9px;" onclick="setMinesCount(5, this)">5</button>
+                                <button type="button" class="rubup-chip" style="padding:6px 9px;" onclick="setMinesCount(10, this)">10</button>
+                                <button type="button" class="rubup-chip" style="padding:6px 9px;" onclick="setMinesCount(15, this)">15</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="rubup-btn-upgrade" id="btn-mines-action" onclick="handleMinesAction()">
+                        🎮 Почати гру
+                    </button>
+                    <button class="btn-demo" id="btn-mines-demo" onclick="startMinesDemo()">
+                        🧪 Демо-гра
+                    </button>
+                </div>
+            </div>
         </section>
 
         <!-- ВКЛАДКА 2: ЗАВДАННЯ -->
@@ -935,6 +1037,16 @@
                     syncUpgradeUI();
                     openGamesView("upgrade");
                 }
+            },
+            {
+                id: "mines",
+                title: "Міни",
+                subtitle: "Поле 3×3–6×6 з мінами",
+                icon: "💣",
+                onOpen: () => {
+                    loadMinesState();
+                    openGamesView("mines");
+                }
             }
         ];
 
@@ -963,6 +1075,17 @@
         const UPG_RING_RADIUS = 98;
         const UPG_RING_CIRCUMFERENCE = 2 * Math.PI * UPG_RING_RADIUS;
 
+        const MINES_EDGE = 0.83;
+        const MINES_MIN_BET = 20;
+        const MINES_MAX_BET = 200;
+        const MINES_MAX_PAYOUT_MULT = 10;
+        const MINES_CONFIG = {
+            3:  { size: 9,  cols: 3 },
+            5:  { size: 16, cols: 4 },
+            10: { size: 25, cols: 5 },
+            15: { size: 36, cols: 6 }
+        };
+
         const STARS_PACKAGES = [
             { id: "pack_100",  lud: 100,  stars: 10 },
             { id: "pack_500",  lud: 500,  stars: 50 },
@@ -989,6 +1112,13 @@
         let upgBet = 2;
         let upgTarget = 100;
         let upgCurrentAngle = 0;
+
+        let minesCountSelected = 5;
+        let minesActive = false;
+        let minesIsDemo = false;
+        let minesOpened = [];
+        let minesDemoPositions = [];
+        let minesCurrentBet = 20;
 
         function setBalance(val) {
             balance = val;
@@ -1505,6 +1635,278 @@
             showModal("🎒", "Скіни (скоро)", `Зараз гра йде на <b>LUD</b>, а згодом тут можна буде обирати скіни прямо з інвентарю.`);
         }
 
+        // === ЛОГІКА МІН (MINES) ===
+        function validateMinesBet(bet) {
+            if (!Number.isFinite(bet) || bet < MINES_MIN_BET) {
+                showModal("⚠️", "Замала ставка", `Мінімальна ставка — <b>${MINES_MIN_BET} LUD</b>.`);
+                return false;
+            }
+            if (bet > MINES_MAX_BET) {
+                showModal("⚠️", "Завелика ставка", `Максимальна ставка — <b>${MINES_MAX_BET} LUD</b>.`);
+                return false;
+            }
+            return true;
+        }
+
+        function calcMinesMultClient(minesCount, safeOpened) {
+            const cfg = MINES_CONFIG[minesCount] || MINES_CONFIG[10];
+            if (safeOpened <= 0) return 1.0;
+            let prob = 1.0;
+            for (let i = 0; i < safeOpened; i++) {
+                prob *= (cfg.size - minesCount - i) / (cfg.size - i);
+            }
+            return Number(((1.0 / prob) * MINES_EDGE).toFixed(2));
+        }
+
+        function calcMinesPayoutClient(bet, mult) {
+            return Math.min(Math.floor(bet * mult), bet * MINES_MAX_PAYOUT_MULT);
+        }
+
+        function setMinesCount(count, btn) {
+            if (minesActive) return;
+            minesCountSelected = count;
+            document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => b.classList.remove("active"));
+            if (btn) btn.classList.add("active");
+            renderMinesGrid();
+        }
+
+        function renderMinesGrid(revealedMines = [], boomCell = -1) {
+            const cfg = MINES_CONFIG[minesCountSelected] || MINES_CONFIG[10];
+            const grid = document.getElementById("mines-grid");
+            grid.style.gridTemplateColumns = `repeat(${cfg.cols}, 1fr)`;
+            grid.innerHTML = "";
+            for (let i = 0; i < cfg.size; i++) {
+                const btn = document.createElement("button");
+                btn.className = "mine-cell";
+                if (minesOpened.includes(i)) {
+                    btn.classList.add("safe");
+                    btn.textContent = "💎";
+                    btn.disabled = true;
+                } else if (i === boomCell) {
+                    btn.classList.add("boom");
+                    btn.textContent = "💥";
+                    btn.disabled = true;
+                } else if (revealedMines.includes(i)) {
+                    btn.classList.add("reveal-mine");
+                    btn.textContent = "💣";
+                    btn.disabled = true;
+                } else {
+                    btn.textContent = "";
+                    btn.disabled = !minesActive;
+                    btn.onclick = () => openMineCell(i);
+                }
+                grid.appendChild(btn);
+            }
+        }
+
+        function updateMinesUI(mult = 1.0, potentialWin = 0) {
+            document.getElementById("mines-mult").textContent = `×${mult.toFixed(2)}`;
+            document.getElementById("mines-potential").textContent = `${potentialWin} LUD`;
+            const actionBtn = document.getElementById("btn-mines-action");
+            const demoBtn = document.getElementById("btn-mines-demo");
+            const betInput = document.getElementById("mines-bet-input");
+
+            if (minesActive) {
+                betInput.disabled = true;
+                demoBtn.disabled = true;
+                document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => b.disabled = true);
+                if (minesOpened.length > 0) {
+                    actionBtn.textContent = `💰 Забрати ${potentialWin} LUD (×${mult.toFixed(2)})`;
+                    actionBtn.disabled = false;
+                } else {
+                    actionBtn.textContent = "Оберіть клітинку...";
+                    actionBtn.disabled = true;
+                }
+            } else {
+                betInput.disabled = false;
+                demoBtn.disabled = false;
+                document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => b.disabled = false);
+                actionBtn.textContent = "🎮 Почати гру";
+                actionBtn.disabled = false;
+            }
+        }
+
+        async function loadMinesState() {
+            minesIsDemo = false;
+            try {
+                const res = await fetch(`${API_BASE}/api/mines/state`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ user_id: tgUser.id })
+                });
+                const data = await res.json();
+                if (data.active) {
+                    minesActive = true;
+                    minesCurrentBet = data.bet;
+                    minesCountSelected = data.mines_count;
+                    minesOpened = data.opened || [];
+                    document.getElementById("mines-bet-input").value = minesCurrentBet;
+                    document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => {
+                        b.classList.toggle("active", Number(b.textContent.trim()) === minesCountSelected);
+                    });
+                    renderMinesGrid();
+                    updateMinesUI(data.multiplier, data.potential_win);
+                } else {
+                    minesActive = false;
+                    minesOpened = [];
+                    renderMinesGrid();
+                    updateMinesUI(1.0, 0);
+                }
+            } catch (e) {
+                renderMinesGrid();
+            }
+        }
+
+        async function handleMinesAction() {
+            if (!minesActive) {
+                await startMinesReal();
+            } else {
+                await cashoutMines();
+            }
+        }
+
+        async function startMinesReal() {
+            const bet = Math.floor(Number(document.getElementById("mines-bet-input").value) || 0);
+            if (!validateMinesBet(bet)) return;
+
+            if (balance < bet) {
+                showModal("⚠️", "Недостатньо LUD", `Для гри потрібно <b>${bet} LUD</b>, а у вас <b>${balance} LUD</b>.`);
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/mines/start`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ user_id: tgUser.id, bet, mines_count: minesCountSelected })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showModal("⚠️", "Помилка", data.error || "Не вдалося почати гру.");
+                    return;
+                }
+                setBalance(data.balance);
+                minesIsDemo = false;
+                minesActive = true;
+                minesCurrentBet = bet;
+                minesOpened = [];
+                renderMinesGrid();
+                updateMinesUI(1.0, calcMinesPayoutClient(bet, 1.0));
+            } catch (e) {
+                showModal("⚠️", "Помилка мережі", "Не вдалося зв'язатися із сервером.");
+            }
+        }
+
+        function startMinesDemo() {
+            if (minesActive) return;
+            const bet = Math.floor(Number(document.getElementById("mines-bet-input").value) || 0);
+            if (!validateMinesBet(bet)) return;
+
+            const cfg = MINES_CONFIG[minesCountSelected] || MINES_CONFIG[10];
+            minesCurrentBet = bet;
+            minesIsDemo = true;
+            minesActive = true;
+            minesOpened = [];
+            const pool = Array.from({ length: cfg.size }, (_, i) => i);
+            minesDemoPositions = [];
+            while (minesDemoPositions.length < minesCountSelected) {
+                const idx = Math.floor(Math.random() * pool.length);
+                minesDemoPositions.push(pool.splice(idx, 1)[0]);
+            }
+            renderMinesGrid();
+            updateMinesUI(1.0, calcMinesPayoutClient(minesCurrentBet, 1.0));
+        }
+
+        async function openMineCell(cell) {
+            if (!minesActive || minesOpened.includes(cell)) return;
+
+            if (minesIsDemo) {
+                if (minesDemoPositions.includes(cell)) {
+                    minesActive = false;
+                    renderMinesGrid(minesDemoPositions, cell);
+                    updateMinesUI(0, 0);
+                    showModal("💥", "Демо: Міна!", "Тут була бомба. Спробуйте ще раз!");
+                    return;
+                }
+                minesOpened.push(cell);
+                const mult = calcMinesMultClient(minesCountSelected, minesOpened.length);
+                const pot = calcMinesPayoutClient(minesCurrentBet, mult);
+                renderMinesGrid();
+                updateMinesUI(mult, pot);
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/mines/open`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ user_id: tgUser.id, cell })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showModal("⚠️", "Помилка", data.error || "Помилка ходу.");
+                    return;
+                }
+
+                if (data.hit_mine) {
+                    minesActive = false;
+                    renderMinesGrid(data.mines, cell);
+                    updateMinesUI(0, 0);
+                    showModal("💥", "Бабах!", "Ви натрапили на міну. Ставку списано.");
+                } else if (data.status === "won_all") {
+                    minesActive = false;
+                    minesOpened = data.opened;
+                    setBalance(data.balance);
+                    renderMinesGrid(data.mines);
+                    updateMinesUI(data.multiplier, data.payout);
+                    showModal("🏆", `Джекпот! +${data.payout} LUD`, `Ви відкрили всі безпечні клітинки (×${data.multiplier})!`);
+                } else {
+                    minesOpened = data.opened;
+                    renderMinesGrid();
+                    updateMinesUI(data.multiplier, data.potential_win);
+                }
+            } catch (e) {
+                showModal("⚠️", "Помилка мережі", "Не вдалося відкрити клітинку.");
+            }
+        }
+
+        async function cashoutMines() {
+            if (!minesActive || minesOpened.length === 0) return;
+            if (minesIsDemo) {
+                const mult = calcMinesMultClient(minesCountSelected, minesOpened.length);
+                const payout = calcMinesPayoutClient(minesCurrentBet, mult);
+                minesActive = false;
+                renderMinesGrid(minesDemoPositions);
+                updateMinesUI(mult, payout);
+                showModal("💰", `Демо-виграш: ${payout} LUD`, `Ви забрали на множнику <b>×${mult.toFixed(2)}</b>.`);
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/mines/cashout`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ user_id: tgUser.id })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showModal("⚠️", "Помилка", data.error || "Не вдалося забрати виграш.");
+                    return;
+                }
+                minesActive = false;
+                setBalance(data.balance);
+                renderMinesGrid(data.mines);
+                updateMinesUI(data.multiplier, data.payout);
+                showModal("💰", `Забрали +${data.payout} LUD!`, `Множник: <b>×${data.multiplier.toFixed(2)}</b>.`);
+            } catch (e) {
+                showModal("⚠️", "Помилка мережі", "Не вдалося забрати виграш.");
+            }
+        }
+
+        function openMinesInfoModal() {
+            showModal("💣", "Правила Мін", "• Поле залежить від мін: 3→3×3, 5→4×4, 10→5×5, 15→6×6.<br>• Ставка: від <b>20</b> до <b>200 LUD</b>.<br>• Макс. виплата за раунд: <b>ставка × 10</b>.<br>• Позиції мін шифруються на сервері.");
+        }
+
         function setControlsDisabled(disabled) {
             document.getElementById("btn-spin-real").disabled = disabled;
             document.getElementById("btn-spin-demo").disabled = disabled;
@@ -1585,6 +1987,7 @@
         renderGamesCatalog();
         renderCasesCatalog();
         syncUpgradeUI();
+        renderMinesGrid();
         syncUserBalance();
     </script>
 </body>

@@ -52,14 +52,25 @@ WITHDRAW_OPTIONS = {
     1200: 100,
 }
 
-# Апгрейдер: макс. x50, мін. шанс 0.5%; для ADMIN_ID вищий шанс + окремий бонусний плюс із програшів гравців
-UPG_HOUSE_EDGE_FACTOR = 0.25
-ADMIN_UPG_EDGE_FACTOR = 0.65
-ADMIN_RAKE_SHARE = 0.20  # 20% з програшної ставки інших гравців йде у admin_bonus_lud
+# Апгрейдер: ~48% на x2, плавно спадає до 0.5% на x50
 UPG_MIN_BET = 1
 UPG_MAX_MULT = 50
 UPG_MIN_CHANCE = 0.5
-UPG_MAX_CHANCE = 88.0
+UPG_MAX_CHANCE = 85.0
+UPG_EDGE = 0.96
+
+# Міни (Mines): динамічне поле залежно від кількості мін, RTP 89% + ліміти ставки/виплати
+MINES_GRID_SIZE = 25
+MINES_MIN_BET = 20
+MINES_MAX_BET = 200
+MINES_MAX_PAYOUT_MULT = 10
+MINES_EDGE = 0.83
+MINES_CONFIG = {
+    3: 9,    # 3x3
+    5: 16,   # 4x4
+    10: 25,  # 5x5
+    15: 36,  # 6x6
+}
 
 logging.basicConfig(
     level=logging.INFO,
@@ -69,6 +80,33 @@ logger = logging.getLogger("qxxice_bot")
 
 bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
+
+
+def calc_upgrade_chance(bet: int, target: int) -> float:
+    mult = target / bet
+    if mult <= 1.0:
+        return 0.0
+    if mult <= 2.0:
+        raw = 50.0 * UPG_EDGE
+    else:
+        raw = (50.0 * ((2.0 / mult) ** 0.996)) * UPG_EDGE
+    return round(max(UPG_MIN_CHANCE, min(UPG_MAX_CHANCE, raw)), 2)
+
+
+def calc_mines_multiplier(mines_count: int, safe_opened: int) -> float:
+    grid_size = MINES_CONFIG.get(mines_count, MINES_GRID_SIZE)
+    if safe_opened <= 0:
+        return 1.0
+    fair_prob = 1.0
+    for i in range(safe_opened):
+        fair_prob *= (grid_size - mines_count - i) / (grid_size - i)
+    if fair_prob <= 0:
+        return 1.0
+    return round((1.0 / fair_prob) * MINES_EDGE, 2)
+
+
+def calc_mines_payout(bet: int, mult: float) -> int:
+    return min(int(bet * mult), bet * MINES_MAX_PAYOUT_MULT)
 
 
 # === БАЗА ДАНИХ (POSTGRESQL) ===
@@ -96,21 +134,14 @@ def init_db() -> None:
                 CREATE TABLE IF NOT EXISTS house_bank (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     lud_profit BIGINT DEFAULT 0,
-                    stars_deposited BIGINT DEFAULT 0,
-                    admin_bonus_lud BIGINT DEFAULT 0
+                    stars_deposited BIGINT DEFAULT 0
                 )
                 """
             )
             cur.execute(
                 """
-                ALTER TABLE house_bank
-                ADD COLUMN IF NOT EXISTS admin_bonus_lud BIGINT DEFAULT 0
-                """
-            )
-            cur.execute(
-                """
-                INSERT INTO house_bank (id, lud_profit, stars_deposited, admin_bonus_lud)
-                VALUES (1, 0, 0, 0)
+                INSERT INTO house_bank (id, lud_profit, stars_deposited)
+                VALUES (1, 0, 0)
                 ON CONFLICT (id) DO NOTHING
                 """
             )
@@ -152,6 +183,18 @@ def init_db() -> None:
                     lud_amount BIGINT,
                     stars_amount BIGINT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS mines_games (
+                    user_id BIGINT PRIMARY KEY,
+                    bet BIGINT NOT NULL,
+                    mines_count INTEGER NOT NULL,
+                    mines_positions TEXT NOT NULL,
+                    opened_cells TEXT DEFAULT '',
+                    status TEXT DEFAULT 'active'
                 )
                 """
             )
@@ -220,7 +263,6 @@ def update_balance_and_bank(
     user_delta: int,
     bank_lud_delta: int = 0,
     bank_stars_delta: int = 0,
-    admin_bonus_delta: int = 0,
 ) -> int:
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -231,12 +273,10 @@ def update_balance_and_bank(
             cur.execute(
                 """
                 UPDATE house_bank
-                SET lud_profit = lud_profit + %s,
-                    stars_deposited = stars_deposited + %s,
-                    admin_bonus_lud = admin_bonus_lud + %s
+                SET lud_profit = lud_profit + %s, stars_deposited = stars_deposited + %s
                 WHERE id = 1
                 """,
-                (bank_lud_delta, bank_stars_delta, admin_bonus_delta),
+                (bank_lud_delta, bank_stars_delta),
             )
             cur.execute("SELECT balance FROM users WHERE user_id = %s", (user_id,))
             row = cur.fetchone()
@@ -379,7 +419,7 @@ async def cmd_stats(message: Message) -> None:
             users_count = cur.fetchone()[0]
             cur.execute("SELECT COALESCE(SUM(balance), 0) FROM users")
             total_lud = cur.fetchone()[0]
-            cur.execute("SELECT lud_profit, stars_deposited, admin_bonus_lud FROM house_bank WHERE id = 1")
+            cur.execute("SELECT lud_profit, stars_deposited FROM house_bank WHERE id = 1")
             bank = cur.fetchone()
             cur.execute("SELECT user_id, username, balance FROM users ORDER BY balance DESC LIMIT 10")
             top_users = cur.fetchall()
@@ -388,7 +428,7 @@ async def cmd_stats(message: Message) -> None:
         "📊 <b>Статистика qXXice lud</b>",
         f"👥 Гравців у базі: <b>{users_count}</b>",
         f"💎 Сумарний баланс гравців: <b>{total_lud} LUD</b>",
-        f"🏦 Профіт банку: <b>{bank[0]} LUD</b> | Бонус адміна: <b>{bank[2]} LUD</b> | Депозити: <b>{bank[1]} ⭐</b>",
+        f"🏦 Профіт банку: <b>{bank[0]} LUD</b> | Депозити: <b>{bank[1]} ⭐</b>",
         "\n<b>Топ гравців:</b>",
     ]
     for uid, uname, bal in top_users:
@@ -718,13 +758,7 @@ async def api_spin_result(request: web.Request) -> web.Response:
 
     net_user = win - cost
     net_bank = cost - win
-    admin_bonus = int(round(net_bank * ADMIN_RAKE_SHARE)) if (user_id != ADMIN_ID and net_bank > 0) else 0
-    new_bal = update_balance_and_bank(
-        user_id,
-        user_delta=net_user,
-        bank_lud_delta=net_bank,
-        admin_bonus_delta=admin_bonus,
-    )
+    new_bal = update_balance_and_bank(user_id, user_delta=net_user, bank_lud_delta=net_bank)
     return web.json_response({"balance": new_bal}, headers=cors_headers())
 
 
@@ -753,8 +787,8 @@ async def api_upgrade(request: web.Request) -> web.Response:
         return web.json_response(
             {
                 "error": (
-                    f"Занадто велика ціль для ставки {bet} LUD. "
-                    f"Максимум — {max_target} LUD (шанс не нижче {UPG_MIN_CHANCE}%)."
+                    f"Максимальна ціль для ставки {bet} LUD — {max_target} LUD (×{UPG_MAX_MULT}, "
+                    f"шанс не нижче {UPG_MIN_CHANCE}%)."
                 )
             },
             status=400,
@@ -769,8 +803,7 @@ async def api_upgrade(request: web.Request) -> web.Response:
             headers=cors_headers(),
         )
 
-    edge_factor = ADMIN_UPG_EDGE_FACTOR if user_id == ADMIN_ID else UPG_HOUSE_EDGE_FACTOR
-    chance = min(UPG_MAX_CHANCE, max(UPG_MIN_CHANCE, (bet / target) * 100.0 * edge_factor))
+    chance = calc_upgrade_chance(bet, target)
     roll = random.uniform(0.0, 100.0)
     won = roll < chance
 
@@ -782,21 +815,233 @@ async def api_upgrade(request: web.Request) -> web.Response:
         )
         payout = target
     else:
-        admin_bonus = int(round(bet * ADMIN_RAKE_SHARE)) if user_id != ADMIN_ID else 0
         new_bal = update_balance_and_bank(
             user_id,
             user_delta=-bet,
             bank_lud_delta=bet,
-            admin_bonus_delta=admin_bonus,
         )
         payout = 0
 
     return web.json_response(
         {
             "won": won,
-            "chance": round(chance, 2),
+            "chance": chance,
             "roll": round(roll, 2),
             "payout": payout,
+            "balance": new_bal,
+        },
+        headers=cors_headers(),
+    )
+
+
+# === API МІН (MINES) ===
+async def api_mines_state(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT bet, mines_count, opened_cells, status FROM mines_games WHERE user_id = %s",
+                (user_id,),
+            )
+            row = cur.fetchone()
+    if not row or row[3] != "active":
+        return web.json_response({"active": False}, headers=cors_headers())
+
+    bet, mines_count, opened_str, _ = row
+    opened = [int(x) for x in opened_str.split(",") if x.strip().isdigit()]
+    mult = calc_mines_multiplier(mines_count, len(opened))
+    payout = calc_mines_payout(int(bet), mult)
+    return web.json_response(
+        {
+            "active": True,
+            "bet": int(bet),
+            "mines_count": int(mines_count),
+            "grid_size": MINES_CONFIG.get(mines_count, MINES_GRID_SIZE),
+            "opened": opened,
+            "multiplier": mult,
+            "potential_win": payout,
+        },
+        headers=cors_headers(),
+    )
+
+
+async def api_mines_start(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    bet = int(data["bet"])
+    mines_count = int(data["mines_count"])
+
+    if bet < MINES_MIN_BET:
+        return web.json_response({"error": f"Мінімальна ставка — {MINES_MIN_BET} LUD."}, status=400, headers=cors_headers())
+    if bet > MINES_MAX_BET:
+        return web.json_response({"error": f"Максимальна ставка — {MINES_MAX_BET} LUD."}, status=400, headers=cors_headers())
+    if mines_count not in MINES_CONFIG:
+        return web.json_response({"error": "Оберіть 3, 5, 10 або 15 мін."}, status=400, headers=cors_headers())
+
+    grid_size = MINES_CONFIG[mines_count]
+    current_bal, _ = ensure_user(user_id)
+    if current_bal < bet:
+        return web.json_response({"error": "Недостатньо LUD на балансі", "balance": current_bal}, status=400, headers=cors_headers())
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT status FROM mines_games WHERE user_id = %s", (user_id,))
+            existing = cur.fetchone()
+            if existing and existing[0] == "active":
+                return web.json_response({"error": "У вас уже є активна гра. Завершіть її або заберіть виграш."}, status=400, headers=cors_headers())
+
+            mines_pos = random.sample(range(grid_size), mines_count)
+            mines_str = ",".join(map(str, mines_pos))
+            cur.execute(
+                """
+                INSERT INTO mines_games (user_id, bet, mines_count, mines_positions, opened_cells, status)
+                VALUES (%s, %s, %s, %s, '', 'active')
+                ON CONFLICT (user_id) DO UPDATE SET
+                    bet = EXCLUDED.bet,
+                    mines_count = EXCLUDED.mines_count,
+                    mines_positions = EXCLUDED.mines_positions,
+                    opened_cells = '',
+                    status = 'active'
+                """,
+                (user_id, bet, mines_count, mines_str),
+            )
+        conn.commit()
+
+    new_bal = update_balance_and_bank(user_id, user_delta=-bet, bank_lud_delta=bet)
+    return web.json_response(
+        {
+            "balance": new_bal,
+            "bet": bet,
+            "mines_count": mines_count,
+            "grid_size": grid_size,
+            "opened": [],
+            "multiplier": 1.0,
+            "potential_win": calc_mines_payout(bet, 1.0),
+        },
+        headers=cors_headers(),
+    )
+
+
+async def api_mines_open(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    cell = int(data["cell"])
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT bet, mines_count, mines_positions, opened_cells, status FROM mines_games WHERE user_id = %s",
+                (user_id,),
+            )
+            row = cur.fetchone()
+            if not row or row[4] != "active":
+                return web.json_response({"error": "Немає активної гри."}, status=400, headers=cors_headers())
+
+            bet, mines_count, mines_str, opened_str, _ = row
+            grid_size = MINES_CONFIG.get(mines_count, MINES_GRID_SIZE)
+            if not (0 <= cell < grid_size):
+                return web.json_response({"error": "Некоректна клітинка."}, status=400, headers=cors_headers())
+
+            mines = [int(x) for x in mines_str.split(",") if x.strip().isdigit()]
+            opened = [int(x) for x in opened_str.split(",") if x.strip().isdigit()]
+
+            if cell in opened:
+                return web.json_response({"error": "Ця клітинка вже відкрита."}, status=400, headers=cors_headers())
+
+            if cell in mines:
+                cur.execute("UPDATE mines_games SET status = 'lost' WHERE user_id = %s", (user_id,))
+                conn.commit()
+                return web.json_response(
+                    {
+                        "hit_mine": True,
+                        "cell": cell,
+                        "mines": mines,
+                        "opened": opened,
+                        "status": "lost",
+                    },
+                    headers=cors_headers(),
+                )
+
+            opened.append(cell)
+            new_opened_str = ",".join(map(str, opened))
+            mult = calc_mines_multiplier(mines_count, len(opened))
+            payout = calc_mines_payout(int(bet), mult)
+            total_safe = grid_size - mines_count
+
+            if len(opened) >= total_safe:
+                cur.execute(
+                    "UPDATE mines_games SET opened_cells = %s, status = 'cashed_out' WHERE user_id = %s",
+                    (new_opened_str, user_id),
+                )
+                conn.commit()
+                new_bal = update_balance_and_bank(user_id, user_delta=payout, bank_lud_delta=-payout)
+                return web.json_response(
+                    {
+                        "hit_mine": False,
+                        "cell": cell,
+                        "opened": opened,
+                        "multiplier": mult,
+                        "payout": payout,
+                        "mines": mines,
+                        "balance": new_bal,
+                        "status": "won_all",
+                    },
+                    headers=cors_headers(),
+                )
+
+            cur.execute(
+                "UPDATE mines_games SET opened_cells = %s WHERE user_id = %s",
+                (new_opened_str, user_id),
+            )
+        conn.commit()
+
+    return web.json_response(
+        {
+            "hit_mine": False,
+            "cell": cell,
+            "opened": opened,
+            "multiplier": mult,
+            "potential_win": payout,
+            "status": "active",
+        },
+        headers=cors_headers(),
+    )
+
+
+async def api_mines_cashout(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT bet, mines_count, mines_positions, opened_cells, status FROM mines_games WHERE user_id = %s",
+                (user_id,),
+            )
+            row = cur.fetchone()
+            if not row or row[4] != "active":
+                return web.json_response({"error": "Немає активної гри."}, status=400, headers=cors_headers())
+
+            bet, mines_count, mines_str, opened_str, _ = row
+            mines = [int(x) for x in mines_str.split(",") if x.strip().isdigit()]
+            opened = [int(x) for x in opened_str.split(",") if x.strip().isdigit()]
+
+            if len(opened) == 0:
+                return web.json_response({"error": "Відкрийте хоча б 1 клітинку!"}, status=400, headers=cors_headers())
+
+            mult = calc_mines_multiplier(mines_count, len(opened))
+            payout = calc_mines_payout(int(bet), mult)
+            cur.execute("UPDATE mines_games SET status = 'cashed_out' WHERE user_id = %s", (user_id,))
+        conn.commit()
+
+    new_bal = update_balance_and_bank(user_id, user_delta=payout, bank_lud_delta=-payout)
+    return web.json_response(
+        {
+            "status": "cashed_out",
+            "multiplier": mult,
+            "payout": payout,
+            "mines": mines,
             "balance": new_bal,
         },
         headers=cors_headers(),
@@ -874,6 +1119,10 @@ async def main() -> None:
     app.router.add_post("/api/create_invoice", api_create_invoice)
     app.router.add_post("/api/spin", api_spin_result)
     app.router.add_post("/api/upgrade", api_upgrade)
+    app.router.add_post("/api/mines/state", api_mines_state)
+    app.router.add_post("/api/mines/start", api_mines_start)
+    app.router.add_post("/api/mines/open", api_mines_open)
+    app.router.add_post("/api/mines/cashout", api_mines_cashout)
     app.router.add_post("/api/withdraw", api_withdraw)
 
     runner = web.AppRunner(app)
