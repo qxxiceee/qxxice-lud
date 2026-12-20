@@ -52,6 +52,32 @@ WITHDRAW_OPTIONS = {
     1200: 100,
 }
 
+# Серверна конфігурація кейсів (ціни та пул випадінь)
+SERVER_CASES = {
+    "classic_case": {
+        "price": 50,
+        "items": [
+            (20, 60.0),
+            (50, 26.0),
+            (100, 10.0),
+            (200, 3.0),
+            (350, 0.7),
+            (500, 0.3),
+        ],
+    },
+    "winter_case": {
+        "price": 75,
+        "items": [
+            (35, 45.0),
+            (60, 28.0),
+            (105, 15.0),
+            (160, 8.5),
+            (250, 2.8),
+            (335, 0.7),
+        ],
+    },
+}
+
 # Апгрейдер: ~48% на x2, плавно спадає до 0.5% на x50
 UPG_MIN_BET = 1
 UPG_MAX_MULT = 50
@@ -59,7 +85,7 @@ UPG_MIN_CHANCE = 0.5
 UPG_MAX_CHANCE = 85.0
 UPG_EDGE = 0.96
 
-# Міни (Mines): динамічне поле залежно від кількості мін, RTP 89% + ліміти ставки/виплати
+# Міни (Mines): динамічне поле залежно від кількості мін, RTP 83% + ліміти ставки/виплати
 MINES_GRID_SIZE = 25
 MINES_MIN_BET = 20
 MINES_MAX_BET = 200
@@ -80,6 +106,25 @@ logger = logging.getLogger("qxxice_bot")
 
 bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
+
+
+def roll_server_case_win(case_id: str, count: int) -> tuple[int, int]:
+    cfg = SERVER_CASES[case_id]
+    price = int(cfg["price"]) * count
+    items = cfg["items"]
+    total_weight = sum(w for _, w in items)
+    total_win = 0
+    for _ in range(count):
+        rnd = random.uniform(0.0, total_weight)
+        acc = 0.0
+        picked = items[0][0]
+        for amount, weight in items:
+            acc += weight
+            if rnd <= acc:
+                picked = amount
+                break
+        total_win += picked
+    return price, total_win
 
 
 def calc_upgrade_chance(bet: int, target: int) -> float:
@@ -745,9 +790,17 @@ async def api_create_invoice(request: web.Request) -> web.Response:
 async def api_spin_result(request: web.Request) -> web.Response:
     data = await request.json()
     user_id = int(data["user_id"])
-    cost = int(data["cost"])
-    win = int(data["win"])
+    case_id = str(data.get("case_id", "classic_case"))
+    count = int(data.get("count", 1))
 
+    if case_id not in SERVER_CASES or count not in (1, 2, 5):
+        return web.json_response(
+            {"error": "Некоректний кейс або кількість"},
+            status=400,
+            headers=cors_headers(),
+        )
+
+    cost, win = roll_server_case_win(case_id, count)
     current_bal, _ = ensure_user(user_id)
     if current_bal < cost:
         return web.json_response(
@@ -759,7 +812,7 @@ async def api_spin_result(request: web.Request) -> web.Response:
     net_user = win - cost
     net_bank = cost - win
     new_bal = update_balance_and_bank(user_id, user_delta=net_user, bank_lud_delta=net_bank)
-    return web.json_response({"balance": new_bal}, headers=cors_headers())
+    return web.json_response({"balance": new_bal, "cost": cost, "win": win}, headers=cors_headers())
 
 
 async def api_upgrade(request: web.Request) -> web.Response:

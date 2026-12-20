@@ -132,6 +132,26 @@
         .select-card .title { font-weight: 800; font-size: 15px; margin-bottom: 4px; }
         .select-card .sub { font-size: 12px; color: #9ca3af; }
 
+        .select-card.winter-card {
+            background: linear-gradient(160deg, #132842 0%, #1d1b36 55%, #111829 100%);
+            border: 1px solid rgba(125, 211, 252, 0.45);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .winter-badge {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #ef4444, #facc15);
+            color: #0d0f17;
+            margin-bottom: 6px;
+        }
+
         .price-tag {
             display: inline-block;
             margin-top: 8px;
@@ -148,9 +168,49 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 18px;
             padding: 14px;
+            position: relative;
+        }
+
+        .case-room.winter-room {
+            background: linear-gradient(155deg, #132945 0%, #1b1a36 55%, #0f1526 100%);
+            border: 1px solid rgba(125, 211, 252, 0.4);
+            box-shadow: inset 0 0 28px rgba(56, 189, 248, 0.12);
+            overflow: hidden;
+        }
+
+        .winter-snow-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            overflow: hidden;
+        }
+
+        .snowflake {
+            position: absolute;
+            top: -12px;
+            color: rgba(224, 242, 254, 0.85);
+            user-select: none;
+            animation: snowFall linear infinite;
+        }
+
+        @keyframes snowFall {
+            0% {
+                transform: translate3d(0, -12px, 0);
+                opacity: 0;
+            }
+            15% {
+                opacity: 0.9;
+            }
+            100% {
+                transform: translate3d(18px, 340px, 0);
+                opacity: 0;
+            }
         }
 
         .multi-row {
+            position: relative;
+            z-index: 3;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -181,6 +241,8 @@
         }
 
         .roulettes-container {
+            position: relative;
+            z-index: 3;
             display: flex;
             flex-direction: column;
             gap: 8px;
@@ -195,6 +257,11 @@
             border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.12);
             overflow: hidden;
+        }
+
+        .winter-room .roulette-wrapper {
+            border-color: rgba(186, 230, 253, 0.35);
+            box-shadow: 0 0 14px rgba(125, 211, 252, 0.1);
         }
 
         .roulette-pointer {
@@ -232,7 +299,15 @@
         }
 
         .roulette-item .val { font-size: 16px; font-weight: 800; }
-        .roulette-item .lbl { font-size: 10px; color: #9ca3af; }
+        .roulette-item .item-name {
+            font-size: 9px;
+            color: #cbd5e1;
+            max-width: 78px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 1px;
+        }
 
         .rarity-industrial { border-bottom-color: #38bdf8; background: linear-gradient(180deg, #162336, #18324f); }
         .rarity-milspec { border-bottom-color: #3b82f6; background: linear-gradient(180deg, #161f38, #1b2d5c); }
@@ -546,6 +621,8 @@
         .mine-cell:disabled { cursor: default; }
 
         .action-row {
+            position: relative;
+            z-index: 3;
             display: grid;
             grid-template-columns: 1.5fr 1fr;
             gap: 10px;
@@ -1056,6 +1133,7 @@
                 name: "qXXice Classic",
                 icon: "🎁",
                 price: 50,
+                subtitle: "Класичний дроп LUD",
                 items: [
                     { amount: 20,  weight: 60,   rarity: "industrial", icon: "🔵", label: "Ширпотреб" },
                     { amount: 50,  weight: 26,   rarity: "milspec",    icon: "🔷", label: "Армійський" },
@@ -1064,8 +1142,29 @@
                     { amount: 350, weight: 0.7,  rarity: "covert",     icon: "🔴", label: "Таємний" },
                     { amount: 500, weight: 0.3,  rarity: "gold",       icon: "👑", label: "Рідкісний" }
                 ]
+            },
+            {
+                
+                id: "winter_case",
+                name: "qXXice Winter",
+                icon: "🎄",
+                price: 75,
+                theme: "winter",
+                badge: "WINTER DROP",
+                subtitle: "Сніжний дроп до свят",
+                items: [
+                    { amount: 35,  weight: 45,  rarity: "industrial", icon: "🧊", label: "Крижинка" },
+                    { amount: 60,  weight: 28,  rarity: "milspec",    icon: "🧦", label: "Шкарпетка Ельфа" },
+                    { amount: 105, weight: 15,  rarity: "restricted", icon: "🔔", label: "Дзвіночок" },
+                    { amount: 160, weight: 8.5, rarity: "classified", icon: "🕯️", label: "Свічка" },
+                    { amount: 250, weight: 2.8, rarity: "covert",     icon: "🦌", label: "Олень Санти" },
+                    { amount: 335, weight: 0.7, rarity: "gold",       icon: "🎄", label: "Золота Ялинка" }
+                ]
             }
-        ];
+
+                ]
+            
+        ;
 
         const UPG_MIN_BET = 1;
         const UPG_MAX_MULT = 50;
@@ -1300,11 +1399,14 @@
             const grid = document.getElementById("cases-grid");
             grid.innerHTML = "";
             CASES_DATA.forEach(c => {
+                const isWinter = c.theme === "winter";
                 const card = document.createElement("div");
-                card.className = "select-card";
+                card.className = `select-card ${isWinter ? "winter-card" : ""}`;
                 card.innerHTML = `
+                    ${c.badge ? `<div class="winter-badge">${c.badge}</div>` : ""}
                     <div class="big-ico">${c.icon}</div>
                     <div class="title">${c.name}</div>
+                    <div class="sub">${c.subtitle || "Відкривай та вибивай дроп"}</div>
                     <div class="price-tag">💎 ${c.price} LUD</div>
                 `;
                 card.onclick = () => selectCase(c.id);
@@ -1312,9 +1414,38 @@
             });
         }
 
+        function syncWinterSnow(isWinter) {
+            const room = document.querySelector("#view-case-open .case-room");
+            if (!room) return;
+            room.classList.toggle("winter-room", isWinter);
+
+            let layer = room.querySelector(".winter-snow-layer");
+            if (!isWinter) {
+                if (layer) layer.remove();
+                return;
+            }
+            if (!layer) {
+                layer = document.createElement("div");
+                layer.className = "winter-snow-layer";
+                room.prepend(layer);
+            }
+            layer.innerHTML = "";
+            for (let i = 0; i < 16; i++) {
+                const flake = document.createElement("span");
+                flake.className = "snowflake";
+                flake.textContent = i % 3 === 0 ? "❄" : "•";
+                flake.style.left = `${(i * 6.5) % 100}%`;
+                flake.style.fontSize = `${10 + (i % 4) * 3}px`;
+                flake.style.animationDuration = `${3.8 + (i % 5) * 0.9}s`;
+                flake.style.animationDelay = `${-(i * 0.45)}s`;
+                layer.appendChild(flake);
+            }
+        }
+
         function selectCase(caseId) {
             currentCase = CASES_DATA.find(c => c.id === caseId) || CASES_DATA[0];
             document.getElementById("active-case-title").textContent = `${currentCase.icon} ${currentCase.name}`;
+            syncWinterSnow(currentCase.theme === "winter");
             spinCount = 1;
             document.querySelectorAll(".multi-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.count) === 1));
             buildRouletteTracks();
@@ -1350,7 +1481,11 @@
         function createRouletteCard(item) {
             const div = document.createElement("div");
             div.className = `roulette-item rarity-${item.rarity}`;
-            div.innerHTML = `<div style="font-size:18px;margin-bottom:2px;">${item.icon}</div><div class="val">${item.amount}</div><div class="lbl">LUD</div>`;
+            div.innerHTML = `
+                <div style="font-size:18px;line-height:1.1;">${item.icon}</div>
+                <div class="val">${item.amount}</div>
+                <div class="item-name">${item.label}</div>
+            `;
             return div;
         }
 
@@ -1388,7 +1523,7 @@
 
             const wonItems = [];
             for (let row = 0; row < spinCount; row++) wonItems.push(rollWeightedItem(currentCase.items));
-            const totalWin = wonItems.reduce((sum, it) => sum + it.amount, 0);
+            let totalWin = wonItems.reduce((sum, it) => sum + it.amount, 0);
             let serverNewBalance = balance;
 
             if (!isDemo) {
@@ -1396,7 +1531,11 @@
                     const res = await fetch(`${API_BASE}/api/spin`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ user_id: tgUser.id, cost: totalCost, win: totalWin })
+                        body: JSON.stringify({
+                            user_id: tgUser.id,
+                            case_id: currentCase.id,
+                            count: spinCount
+                        })
                     });
                     const data = await res.json();
                     if (!res.ok) {
@@ -1406,7 +1545,8 @@
                         return;
                     }
                     serverNewBalance = data.balance;
-                    setBalance(balance - totalCost);
+                    if (typeof data.win === "number") totalWin = data.win;
+                    setBalance(balance - (typeof data.cost === "number" ? data.cost : totalCost));
                 } catch (e) {
                     isSpinning = false;
                     setControlsDisabled(false);
@@ -1434,8 +1574,8 @@
                 if (!isDemo) setBalance(serverNewBalance);
                 isSpinning = false;
                 setControlsDisabled(false);
-                const dropsListHtml = wonItems.map(it => `<span style="display:inline-block;margin:3px;padding:4px 8px;border-radius:8px;background:#10131e;">${it.icon} <b>${it.amount} LUD</b></span>`).join("");
-                showModal("🎉", isDemo ? `Демо: ${totalWin} LUD` : `Ви виграли: ${totalWin} LUD!`, `<div style="margin-bottom:8px;">${dropsListHtml}</div>`);
+                const dropsListHtml = wonItems.map(it => `<span style="display:inline-block;margin:3px;padding:4px 8px;border-radius:8px;background:#10131e;">${it.icon} <b>${it.label}</b> (${it.amount} LUD)</span>`).join("");
+                showModal("🎉", isDemo ? `Демо: ${totalWin} LUD` : `Нараховано: ${totalWin} LUD!`, `<div style="margin-bottom:8px;">${dropsListHtml}</div>`);
             }, (4.3 + (spinCount - 1) * 0.18) * 1000 + 200);
         }
 
@@ -1915,7 +2055,12 @@
         }
 
         function openCaseInfoModal() {
-            const rowsHtml = currentCase.items.map(item => `<div class="chance-row"><span>${item.icon} <b>${item.amount} LUD</b> <small style="color:#9ca3af;">(${item.label})</small></span><span style="color:#00f2fe;font-weight:800;">${item.weight}%</span></div>`).join("");
+            const rowsHtml = currentCase.items.map(item => `
+                <div class="chance-row">
+                    <span>${item.icon} <b>${item.label}</b> <small style="color:#9ca3af;">(${item.amount} LUD)</small></span>
+                    <span style="color:#00f2fe;font-weight:800;">${item.weight}%</span>
+                </div>
+            `).join("");
             showModal("ℹ️", `Шанси: ${currentCase.name}`, `<div style="text-align:left;margin-top:8px;">${rowsHtml}</div>`);
         }
 
