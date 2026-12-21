@@ -68,7 +68,7 @@ SERVER_CASES = {
     "winter_case": {
         "price": 75,
         "items": [
-            (35, 45.0),
+            (30, 45.0),
             (60, 28.0),
             (105, 15.0),
             (160, 8.5),
@@ -154,15 +154,33 @@ def calc_mines_payout(bet: int, mult: float) -> int:
     return min(int(bet * mult), bet * MINES_MAX_PAYOUT_MULT)
 
 
-# === БАЗА ДАНИХ (POSTGRESQL) ===
+# === БАЗА ДАНИХ (POSTGRESQL З ПЕРЕВИКОРИСТАННЯМ З'ЄДНАННЯ) ===
+_db_conn: psycopg.Connection | None = None
+_db_lock = asyncio.Lock()
+
+
 def get_conn() -> psycopg.Connection:
+    global _db_conn
     if not DATABASE_URL:
         raise RuntimeError("Не задано змінну середовища DATABASE_URL для підключення до PostgreSQL.")
-    return psycopg.connect(DATABASE_URL, autocommit=False)
+    if _db_conn is None or _db_conn.closed:
+        _db_conn = psycopg.connect(DATABASE_URL, autocommit=False)
+        return _db_conn
+    try:
+        with _db_conn.cursor() as cur:
+            cur.execute("SELECT 1")
+    except Exception:
+        try:
+            _db_conn.close()
+        except Exception:
+            pass
+        _db_conn = psycopg.connect(DATABASE_URL, autocommit=False)
+    return _db_conn
 
 
 def init_db() -> None:
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute(
                 """
@@ -244,10 +262,14 @@ def init_db() -> None:
                 """
             )
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def ensure_user(user_id: int, username: str = "", full_name: str = "Гравець") -> tuple[int, bool]:
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute("SELECT balance FROM users WHERE user_id = %s", (user_id,))
             row = cur.fetchone()
@@ -271,12 +293,16 @@ def ensure_user(user_id: int, username: str = "", full_name: str = "Гравец
                 )
                 conn.commit()
             return int(row[0]), False
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def register_referral(invited_user_id: int, inviter_user_id: int) -> bool:
     if invited_user_id == inviter_user_id:
         return False
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM users WHERE user_id = %s", (inviter_user_id,))
             if not cur.fetchone():
@@ -293,14 +319,17 @@ def register_referral(invited_user_id: int, inviter_user_id: int) -> bool:
             inserted = cur.rowcount > 0
         conn.commit()
         return inserted
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def get_referrals_count(user_id: int) -> int:
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT COUNT(*) FROM referrals WHERE inviter_user_id = %s", (user_id,))
-            row = cur.fetchone()
-            return int(row[0]) if row else 0
+    conn = get_conn()
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM referrals WHERE inviter_user_id = %s", (user_id,))
+        row = cur.fetchone()
+        return int(row[0]) if row else 0
 
 
 def update_balance_and_bank(
@@ -309,7 +338,8 @@ def update_balance_and_bank(
     bank_lud_delta: int = 0,
     bank_stars_delta: int = 0,
 ) -> int:
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE users SET balance = GREATEST(0, balance + %s) WHERE user_id = %s",
@@ -327,10 +357,14 @@ def update_balance_and_bank(
             row = cur.fetchone()
         conn.commit()
         return int(row[0]) if row else 0
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def set_user_balance(user_id: int, new_balance: int) -> int:
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE users SET balance = %s WHERE user_id = %s",
@@ -340,20 +374,24 @@ def set_user_balance(user_id: int, new_balance: int) -> int:
             row = cur.fetchone()
         conn.commit()
         return int(row[0]) if row else 0
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def has_completed_task(user_id: int, task_id: str) -> bool:
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT 1 FROM completed_tasks WHERE user_id = %s AND task_id = %s",
-                (user_id, task_id),
-            )
-            return cur.fetchone() is not None
+    conn = get_conn()
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM completed_tasks WHERE user_id = %s AND task_id = %s",
+            (user_id, task_id),
+        )
+        return cur.fetchone() is not None
 
 
 def mark_task_completed(user_id: int, task_id: str) -> None:
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute(
                 """
@@ -364,6 +402,9 @@ def mark_task_completed(user_id: int, task_id: str) -> None:
                 (user_id, task_id),
             )
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 # === КОМАНДИ БОТА ===
@@ -458,16 +499,16 @@ async def cmd_stats(message: Message) -> None:
     if not message.from_user or message.from_user.id != ADMIN_ID:
         return
 
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT COUNT(*) FROM users")
-            users_count = cur.fetchone()[0]
-            cur.execute("SELECT COALESCE(SUM(balance), 0) FROM users")
-            total_lud = cur.fetchone()[0]
-            cur.execute("SELECT lud_profit, stars_deposited FROM house_bank WHERE id = 1")
-            bank = cur.fetchone()
-            cur.execute("SELECT user_id, username, balance FROM users ORDER BY balance DESC LIMIT 10")
-            top_users = cur.fetchall()
+    conn = get_conn()
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM users")
+        users_count = cur.fetchone()[0]
+        cur.execute("SELECT COALESCE(SUM(balance), 0) FROM users")
+        total_lud = cur.fetchone()[0]
+        cur.execute("SELECT lud_profit, stars_deposited FROM house_bank WHERE id = 1")
+        bank = cur.fetchone()
+        cur.execute("SELECT user_id, username, balance FROM users ORDER BY balance DESC LIMIT 10")
+        top_users = cur.fetchall()
 
     lines = [
         "📊 <b>Статистика qXXice lud</b>",
@@ -506,7 +547,8 @@ async def process_successful_payment(message: Message) -> None:
     lud_amount, stars_amount = STARS_PACKS[pack_id]
     charge_id = payment.telegram_payment_charge_id
 
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM star_payments WHERE charge_id = %s", (charge_id,))
             if cur.fetchone():
@@ -519,6 +561,9 @@ async def process_successful_payment(message: Message) -> None:
                 (charge_id, target_user_id, pack_id, lud_amount, stars_amount),
             )
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     ensure_user(target_user_id, u.username or "", u.full_name)
     new_bal = update_balance_and_bank(
@@ -551,7 +596,8 @@ async def cb_approve_withdraw(callback: CallbackQuery) -> None:
         return
 
     wd_id = int(callback.data.split(":")[1])
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT user_id, username, lud_amount, stars_amount, status FROM withdrawals WHERE id = %s",
@@ -588,6 +634,9 @@ async def cb_approve_withdraw(callback: CallbackQuery) -> None:
 
             cur.execute("UPDATE withdrawals SET status = 'approved' WHERE id = %s", (wd_id,))
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     if callback.message:
         await callback.message.edit_text(
@@ -612,7 +661,8 @@ async def cb_reject_withdraw(callback: CallbackQuery) -> None:
         return
 
     wd_id = int(callback.data.split(":")[1])
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT user_id, username, lud_amount, status FROM withdrawals WHERE id = %s",
@@ -627,6 +677,9 @@ async def cb_reject_withdraw(callback: CallbackQuery) -> None:
             user_id, username, lud_amount, _ = row
             cur.execute("UPDATE withdrawals SET status = 'rejected' WHERE id = %s", (wd_id,))
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     update_balance_and_bank(user_id, user_delta=lud_amount)
 
@@ -666,14 +719,18 @@ async def api_user(request: web.Request) -> web.Response:
     user_id = int(data["user_id"])
     username = data.get("username", "")
     full_name = data.get("full_name", "Гравець")
-    bal, _ = ensure_user(user_id, username, full_name)
+    async with _db_lock:
+        bal, _ = await asyncio.to_thread(ensure_user, user_id, username, full_name)
+        ch_done = await asyncio.to_thread(has_completed_task, user_id, CHANNEL_TASK_ID)
+        inv_done = await asyncio.to_thread(has_completed_task, user_id, INVITE_TASK_ID)
+        refs = await asyncio.to_thread(get_referrals_count, user_id)
     return web.json_response(
         {
             "balance": bal,
             "bot_username": BOT_USERNAME,
-            "channel_task_completed": has_completed_task(user_id, CHANNEL_TASK_ID),
-            "invite_task_completed": has_completed_task(user_id, INVITE_TASK_ID),
-            "referrals_count": get_referrals_count(user_id),
+            "channel_task_completed": ch_done,
+            "invite_task_completed": inv_done,
+            "referrals_count": refs,
         },
         headers=cors_headers(),
     )
@@ -684,9 +741,11 @@ async def api_claim_channel_task(request: web.Request) -> web.Response:
     user_id = int(data["user_id"])
     username = data.get("username", "")
     full_name = data.get("full_name", "Гравець")
-    bal, _ = ensure_user(user_id, username, full_name)
+    async with _db_lock:
+        bal, _ = await asyncio.to_thread(ensure_user, user_id, username, full_name)
+        done = await asyncio.to_thread(has_completed_task, user_id, CHANNEL_TASK_ID)
 
-    if has_completed_task(user_id, CHANNEL_TASK_ID):
+    if done:
         return web.json_response(
             {"error": "Ви вже отримали нагороду за це завдання.", "balance": bal, "completed": True},
             status=400,
@@ -709,12 +768,14 @@ async def api_claim_channel_task(request: web.Request) -> web.Response:
             headers=cors_headers(),
         )
 
-    mark_task_completed(user_id, CHANNEL_TASK_ID)
-    new_bal = update_balance_and_bank(
-        user_id,
-        user_delta=CHANNEL_TASK_REWARD,
-        bank_lud_delta=-CHANNEL_TASK_REWARD,
-    )
+    async with _db_lock:
+        await asyncio.to_thread(mark_task_completed, user_id, CHANNEL_TASK_ID)
+        new_bal = await asyncio.to_thread(
+            update_balance_and_bank,
+            user_id,
+            CHANNEL_TASK_REWARD,
+            -CHANNEL_TASK_REWARD,
+        )
     return web.json_response(
         {"balance": new_bal, "reward": CHANNEL_TASK_REWARD, "completed": True},
         headers=cors_headers(),
@@ -726,10 +787,12 @@ async def api_claim_invite_task(request: web.Request) -> web.Response:
     user_id = int(data["user_id"])
     username = data.get("username", "")
     full_name = data.get("full_name", "Гравець")
-    bal, _ = ensure_user(user_id, username, full_name)
-    refs_count = get_referrals_count(user_id)
+    async with _db_lock:
+        bal, _ = await asyncio.to_thread(ensure_user, user_id, username, full_name)
+        refs_count = await asyncio.to_thread(get_referrals_count, user_id)
+        done = await asyncio.to_thread(has_completed_task, user_id, INVITE_TASK_ID)
 
-    if has_completed_task(user_id, INVITE_TASK_ID):
+    if done:
         return web.json_response(
             {
                 "error": "Ви вже отримали нагороду за це завдання.",
@@ -752,12 +815,14 @@ async def api_claim_invite_task(request: web.Request) -> web.Response:
             headers=cors_headers(),
         )
 
-    mark_task_completed(user_id, INVITE_TASK_ID)
-    new_bal = update_balance_and_bank(
-        user_id,
-        user_delta=INVITE_TASK_REWARD,
-        bank_lud_delta=-INVITE_TASK_REWARD,
-    )
+    async with _db_lock:
+        await asyncio.to_thread(mark_task_completed, user_id, INVITE_TASK_ID)
+        new_bal = await asyncio.to_thread(
+            update_balance_and_bank,
+            user_id,
+            INVITE_TASK_REWARD,
+            -INVITE_TASK_REWARD,
+        )
     return web.json_response(
         {
             "balance": new_bal,
@@ -801,17 +866,18 @@ async def api_spin_result(request: web.Request) -> web.Response:
         )
 
     cost, win = roll_server_case_win(case_id, count)
-    current_bal, _ = ensure_user(user_id)
-    if current_bal < cost:
-        return web.json_response(
-            {"error": "Недостатньо коштів", "balance": current_bal},
-            status=400,
-            headers=cors_headers(),
-        )
+    async with _db_lock:
+        current_bal, _ = await asyncio.to_thread(ensure_user, user_id)
+        if current_bal < cost:
+            return web.json_response(
+                {"error": "Недостатньо коштів", "balance": current_bal},
+                status=400,
+                headers=cors_headers(),
+            )
 
-    net_user = win - cost
-    net_bank = cost - win
-    new_bal = update_balance_and_bank(user_id, user_delta=net_user, bank_lud_delta=net_bank)
+        net_user = win - cost
+        net_bank = cost - win
+        new_bal = await asyncio.to_thread(update_balance_and_bank, user_id, net_user, net_bank)
     return web.json_response({"balance": new_bal, "cost": cost, "win": win}, headers=cors_headers())
 
 
@@ -848,32 +914,35 @@ async def api_upgrade(request: web.Request) -> web.Response:
             headers=cors_headers(),
         )
 
-    current_bal, _ = ensure_user(user_id)
-    if current_bal < bet:
-        return web.json_response(
-            {"error": "Недостатньо LUD на балансі", "balance": current_bal},
-            status=400,
-            headers=cors_headers(),
-        )
+    async with _db_lock:
+        current_bal, _ = await asyncio.to_thread(ensure_user, user_id)
+        if current_bal < bet:
+            return web.json_response(
+                {"error": "Недостатньо LUD на балансі", "balance": current_bal},
+                status=400,
+                headers=cors_headers(),
+            )
 
-    chance = calc_upgrade_chance(bet, target)
-    roll = random.uniform(0.0, 100.0)
-    won = roll < chance
+        chance = calc_upgrade_chance(bet, target)
+        roll = random.uniform(0.0, 100.0)
+        won = roll < chance
 
-    if won:
-        new_bal = update_balance_and_bank(
-            user_id,
-            user_delta=(target - bet),
-            bank_lud_delta=-(target - bet),
-        )
-        payout = target
-    else:
-        new_bal = update_balance_and_bank(
-            user_id,
-            user_delta=-bet,
-            bank_lud_delta=bet,
-        )
-        payout = 0
+        if won:
+            new_bal = await asyncio.to_thread(
+                update_balance_and_bank,
+                user_id,
+                target - bet,
+                -(target - bet),
+            )
+            payout = target
+        else:
+            new_bal = await asyncio.to_thread(
+                update_balance_and_bank,
+                user_id,
+                -bet,
+                bet,
+            )
+            payout = 0
 
     return web.json_response(
         {
@@ -888,61 +957,53 @@ async def api_upgrade(request: web.Request) -> web.Response:
 
 
 # === API МІН (MINES) ===
-async def api_mines_state(request: web.Request) -> web.Response:
-    data = await request.json()
-    user_id = int(data["user_id"])
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT bet, mines_count, opened_cells, status FROM mines_games WHERE user_id = %s",
-                (user_id,),
-            )
-            row = cur.fetchone()
+def _mines_state_sync(user_id: int) -> dict:
+    conn = get_conn()
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT bet, mines_count, opened_cells, status FROM mines_games WHERE user_id = %s",
+            (user_id,),
+        )
+        row = cur.fetchone()
     if not row or row[3] != "active":
-        return web.json_response({"active": False}, headers=cors_headers())
+        return {"active": False}
 
     bet, mines_count, opened_str, _ = row
     opened = [int(x) for x in opened_str.split(",") if x.strip().isdigit()]
     mult = calc_mines_multiplier(mines_count, len(opened))
     payout = calc_mines_payout(int(bet), mult)
-    return web.json_response(
-        {
-            "active": True,
-            "bet": int(bet),
-            "mines_count": int(mines_count),
-            "grid_size": MINES_CONFIG.get(mines_count, MINES_GRID_SIZE),
-            "opened": opened,
-            "multiplier": mult,
-            "potential_win": payout,
-        },
-        headers=cors_headers(),
-    )
+    return {
+        "active": True,
+        "bet": int(bet),
+        "mines_count": int(mines_count),
+        "grid_size": MINES_CONFIG.get(mines_count, MINES_GRID_SIZE),
+        "opened": opened,
+        "multiplier": mult,
+        "potential_win": payout,
+    }
 
 
-async def api_mines_start(request: web.Request) -> web.Response:
+async def api_mines_state(request: web.Request) -> web.Response:
     data = await request.json()
     user_id = int(data["user_id"])
-    bet = int(data["bet"])
-    mines_count = int(data["mines_count"])
+    async with _db_lock:
+        payload = await asyncio.to_thread(_mines_state_sync, user_id)
+    return web.json_response(payload, headers=cors_headers())
 
-    if bet < MINES_MIN_BET:
-        return web.json_response({"error": f"Мінімальна ставка — {MINES_MIN_BET} LUD."}, status=400, headers=cors_headers())
-    if bet > MINES_MAX_BET:
-        return web.json_response({"error": f"Максимальна ставка — {MINES_MAX_BET} LUD."}, status=400, headers=cors_headers())
-    if mines_count not in MINES_CONFIG:
-        return web.json_response({"error": "Оберіть 3, 5, 10 або 15 мін."}, status=400, headers=cors_headers())
 
+def _mines_start_sync(user_id: int, bet: int, mines_count: int) -> tuple[int, dict]:
     grid_size = MINES_CONFIG[mines_count]
     current_bal, _ = ensure_user(user_id)
     if current_bal < bet:
-        return web.json_response({"error": "Недостатньо LUD на балансі", "balance": current_bal}, status=400, headers=cors_headers())
+        return 400, {"error": "Недостатньо LUD на балансі", "balance": current_bal}
 
-    with get_conn() as conn:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute("SELECT status FROM mines_games WHERE user_id = %s", (user_id,))
             existing = cur.fetchone()
             if existing and existing[0] == "active":
-                return web.json_response({"error": "У вас уже є активна гра. Завершіть її або заберіть виграш."}, status=400, headers=cors_headers())
+                return 400, {"error": "У вас уже є активна гра. Завершіть її або заберіть виграш."}
 
             mines_pos = random.sample(range(grid_size), mines_count)
             mines_str = ",".join(map(str, mines_pos))
@@ -960,28 +1021,43 @@ async def api_mines_start(request: web.Request) -> web.Response:
                 (user_id, bet, mines_count, mines_str),
             )
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     new_bal = update_balance_and_bank(user_id, user_delta=-bet, bank_lud_delta=bet)
-    return web.json_response(
-        {
-            "balance": new_bal,
-            "bet": bet,
-            "mines_count": mines_count,
-            "grid_size": grid_size,
-            "opened": [],
-            "multiplier": 1.0,
-            "potential_win": calc_mines_payout(bet, 1.0),
-        },
-        headers=cors_headers(),
-    )
+    return 200, {
+        "balance": new_bal,
+        "bet": bet,
+        "mines_count": mines_count,
+        "grid_size": grid_size,
+        "opened": [],
+        "multiplier": 1.0,
+        "potential_win": calc_mines_payout(bet, 1.0),
+    }
 
 
-async def api_mines_open(request: web.Request) -> web.Response:
+async def api_mines_start(request: web.Request) -> web.Response:
     data = await request.json()
     user_id = int(data["user_id"])
-    cell = int(data["cell"])
+    bet = int(data["bet"])
+    mines_count = int(data["mines_count"])
 
-    with get_conn() as conn:
+    if bet < MINES_MIN_BET:
+        return web.json_response({"error": f"Мінімальна ставка — {MINES_MIN_BET} LUD."}, status=400, headers=cors_headers())
+    if bet > MINES_MAX_BET:
+        return web.json_response({"error": f"Максимальна ставка — {MINES_MAX_BET} LUD."}, status=400, headers=cors_headers())
+    if mines_count not in MINES_CONFIG:
+        return web.json_response({"error": "Оберіть 3, 5, 10 або 15 мін."}, status=400, headers=cors_headers())
+
+    async with _db_lock:
+        status, payload = await asyncio.to_thread(_mines_start_sync, user_id, bet, mines_count)
+    return web.json_response(payload, status=status, headers=cors_headers())
+
+
+def _mines_open_sync(user_id: int, cell: int) -> tuple[int, dict]:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT bet, mines_count, mines_positions, opened_cells, status FROM mines_games WHERE user_id = %s",
@@ -989,32 +1065,29 @@ async def api_mines_open(request: web.Request) -> web.Response:
             )
             row = cur.fetchone()
             if not row or row[4] != "active":
-                return web.json_response({"error": "Немає активної гри."}, status=400, headers=cors_headers())
+                return 400, {"error": "Немає активної гри."}
 
             bet, mines_count, mines_str, opened_str, _ = row
             grid_size = MINES_CONFIG.get(mines_count, MINES_GRID_SIZE)
             if not (0 <= cell < grid_size):
-                return web.json_response({"error": "Некоректна клітинка."}, status=400, headers=cors_headers())
+                return 400, {"error": "Некоректна клітинка."}
 
             mines = [int(x) for x in mines_str.split(",") if x.strip().isdigit()]
             opened = [int(x) for x in opened_str.split(",") if x.strip().isdigit()]
 
             if cell in opened:
-                return web.json_response({"error": "Ця клітинка вже відкрита."}, status=400, headers=cors_headers())
+                return 400, {"error": "Ця клітинка вже відкрита."}
 
             if cell in mines:
                 cur.execute("UPDATE mines_games SET status = 'lost' WHERE user_id = %s", (user_id,))
                 conn.commit()
-                return web.json_response(
-                    {
-                        "hit_mine": True,
-                        "cell": cell,
-                        "mines": mines,
-                        "opened": opened,
-                        "status": "lost",
-                    },
-                    headers=cors_headers(),
-                )
+                return 200, {
+                    "hit_mine": True,
+                    "cell": cell,
+                    "mines": mines,
+                    "opened": opened,
+                    "status": "lost",
+                }
 
             opened.append(cell)
             new_opened_str = ",".join(map(str, opened))
@@ -1029,44 +1102,48 @@ async def api_mines_open(request: web.Request) -> web.Response:
                 )
                 conn.commit()
                 new_bal = update_balance_and_bank(user_id, user_delta=payout, bank_lud_delta=-payout)
-                return web.json_response(
-                    {
-                        "hit_mine": False,
-                        "cell": cell,
-                        "opened": opened,
-                        "multiplier": mult,
-                        "payout": payout,
-                        "mines": mines,
-                        "balance": new_bal,
-                        "status": "won_all",
-                    },
-                    headers=cors_headers(),
-                )
+                return 200, {
+                    "hit_mine": False,
+                    "cell": cell,
+                    "opened": opened,
+                    "multiplier": mult,
+                    "payout": payout,
+                    "mines": mines,
+                    "balance": new_bal,
+                    "status": "won_all",
+                }
 
             cur.execute(
                 "UPDATE mines_games SET opened_cells = %s WHERE user_id = %s",
                 (new_opened_str, user_id),
             )
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
-    return web.json_response(
-        {
-            "hit_mine": False,
-            "cell": cell,
-            "opened": opened,
-            "multiplier": mult,
-            "potential_win": payout,
-            "status": "active",
-        },
-        headers=cors_headers(),
-    )
+    return 200, {
+        "hit_mine": False,
+        "cell": cell,
+        "opened": opened,
+        "multiplier": mult,
+        "potential_win": payout,
+        "status": "active",
+    }
 
 
-async def api_mines_cashout(request: web.Request) -> web.Response:
+async def api_mines_open(request: web.Request) -> web.Response:
     data = await request.json()
     user_id = int(data["user_id"])
+    cell = int(data["cell"])
+    async with _db_lock:
+        status, payload = await asyncio.to_thread(_mines_open_sync, user_id, cell)
+    return web.json_response(payload, status=status, headers=cors_headers())
 
-    with get_conn() as conn:
+
+def _mines_cashout_sync(user_id: int) -> tuple[int, dict]:
+    conn = get_conn()
+    try:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT bet, mines_count, mines_positions, opened_cells, status FROM mines_games WHERE user_id = %s",
@@ -1074,31 +1151,39 @@ async def api_mines_cashout(request: web.Request) -> web.Response:
             )
             row = cur.fetchone()
             if not row or row[4] != "active":
-                return web.json_response({"error": "Немає активної гри."}, status=400, headers=cors_headers())
+                return 400, {"error": "Немає активної гри."}
 
             bet, mines_count, mines_str, opened_str, _ = row
             mines = [int(x) for x in mines_str.split(",") if x.strip().isdigit()]
             opened = [int(x) for x in opened_str.split(",") if x.strip().isdigit()]
 
             if len(opened) == 0:
-                return web.json_response({"error": "Відкрийте хоча б 1 клітинку!"}, status=400, headers=cors_headers())
+                return 400, {"error": "Відкрийте хоча б 1 клітинку!"}
 
             mult = calc_mines_multiplier(mines_count, len(opened))
             payout = calc_mines_payout(int(bet), mult)
             cur.execute("UPDATE mines_games SET status = 'cashed_out' WHERE user_id = %s", (user_id,))
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     new_bal = update_balance_and_bank(user_id, user_delta=payout, bank_lud_delta=-payout)
-    return web.json_response(
-        {
-            "status": "cashed_out",
-            "multiplier": mult,
-            "payout": payout,
-            "mines": mines,
-            "balance": new_bal,
-        },
-        headers=cors_headers(),
-    )
+    return 200, {
+        "status": "cashed_out",
+        "multiplier": mult,
+        "payout": payout,
+        "mines": mines,
+        "balance": new_bal,
+    }
+
+
+async def api_mines_cashout(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    async with _db_lock:
+        status, payload = await asyncio.to_thread(_mines_cashout_sync, user_id)
+    return web.json_response(payload, status=status, headers=cors_headers())
 
 
 async def api_withdraw(request: web.Request) -> web.Response:
@@ -1111,34 +1196,48 @@ async def api_withdraw(request: web.Request) -> web.Response:
         return web.json_response({"error": "Оберіть доступний номінал виводу"}, status=400, headers=cors_headers())
 
     stars_amount = WITHDRAW_OPTIONS[lud_amount]
-    current_bal, _ = ensure_user(user_id, username)
-    if current_bal < lud_amount:
-        return web.json_response({"error": "Недостатньо LUD на балансі"}, status=400, headers=cors_headers())
+    async with _db_lock:
+        current_bal, _ = await asyncio.to_thread(ensure_user, user_id, username)
+        if current_bal < lud_amount:
+            return web.json_response({"error": "Недостатньо LUD на балансі"}, status=400, headers=cors_headers())
 
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT COUNT(*) FROM star_payments WHERE user_id = %s", (user_id,))
-            paid_row = cur.fetchone()
-    if not paid_row or paid_row[0] == 0:
-        return web.json_response(
-            {"error": "Вивід доступний після хоча б одного поповнення Stars!"},
-            status=400,
-            headers=cors_headers(),
-        )
+        def _check_paid() -> int:
+            conn = get_conn()
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) FROM star_payments WHERE user_id = %s", (user_id,))
+                row = cur.fetchone()
+                return int(row[0]) if row else 0
 
-    new_bal = update_balance_and_bank(user_id, user_delta=-lud_amount)
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO withdrawals (user_id, username, lud_amount, stars_amount)
-                VALUES (%s, %s, %s, %s)
-                RETURNING id
-                """,
-                (user_id, username, lud_amount, stars_amount),
+        paid_count = await asyncio.to_thread(_check_paid)
+        if paid_count == 0:
+            return web.json_response(
+                {"error": "Вивід доступний після хоча б одного поповнення Stars!"},
+                status=400,
+                headers=cors_headers(),
             )
-            wd_id = cur.fetchone()[0]
-        conn.commit()
+
+        new_bal = await asyncio.to_thread(update_balance_and_bank, user_id, -lud_amount)
+
+        def _insert_wd() -> int:
+            conn = get_conn()
+            try:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO withdrawals (user_id, username, lud_amount, stars_amount)
+                        VALUES (%s, %s, %s, %s)
+                        RETURNING id
+                        """,
+                        (user_id, username, lud_amount, stars_amount),
+                    )
+                    wd_id = cur.fetchone()[0]
+                conn.commit()
+                return int(wd_id)
+            except Exception:
+                conn.rollback()
+                raise
+
+        wd_id = await asyncio.to_thread(_insert_wd)
 
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -1194,6 +1293,8 @@ async def main() -> None:
     finally:
         await runner.cleanup()
         await bot.session.close()
+        if _db_conn is not None and not _db_conn.closed:
+            _db_conn.close()
 
 
 if __name__ == "__main__":

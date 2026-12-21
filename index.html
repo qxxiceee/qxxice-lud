@@ -1144,7 +1144,6 @@
                 ]
             },
             {
-                
                 id: "winter_case",
                 name: "qXXice Winter",
                 icon: "🎄",
@@ -1153,7 +1152,7 @@
                 badge: "WINTER DROP",
                 subtitle: "Сніжний дроп до свят",
                 items: [
-                    { amount: 35,  weight: 45,  rarity: "industrial", icon: "🧊", label: "Крижинка" },
+                    { amount: 30,  weight: 45,  rarity: "industrial", icon: "🧊", label: "Крижинка" },
                     { amount: 60,  weight: 28,  rarity: "milspec",    icon: "🧦", label: "Шкарпетка Ельфа" },
                     { amount: 105, weight: 15,  rarity: "restricted", icon: "🔔", label: "Дзвіночок" },
                     { amount: 160, weight: 8.5, rarity: "classified", icon: "🕯️", label: "Свічка" },
@@ -1161,10 +1160,7 @@
                     { amount: 335, weight: 0.7, rarity: "gold",       icon: "🎄", label: "Золота Ялинка" }
                 ]
             }
-
-                ]
-            
-        ;
+        ];
 
         const UPG_MIN_BET = 1;
         const UPG_MAX_MULT = 50;
@@ -1207,6 +1203,7 @@
         let inviteTaskCompleted = false;
         let referralsCount = 0;
         let botUsername = "qXXice_bot";
+        let lastSyncTs = 0;
 
         let upgBet = 2;
         let upgTarget = 100;
@@ -1336,7 +1333,10 @@
             }
         }
 
-        async function syncUserBalance() {
+        async function syncUserBalance(force = false) {
+            const now = Date.now();
+            if (!force && now - lastSyncTs < 10000) return;
+            lastSyncTs = now;
             try {
                 const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ");
                 const res = await fetch(`${API_BASE}/api/user`, {
@@ -1526,33 +1526,21 @@
             let totalWin = wonItems.reduce((sum, it) => sum + it.amount, 0);
             let serverNewBalance = balance;
 
+            const spinPromise = isDemo
+                ? Promise.resolve({ ok: true, data: { balance, win: totalWin, cost: totalCost } })
+                : fetch(`${API_BASE}/api/spin`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        user_id: tgUser.id,
+                        case_id: currentCase.id,
+                        count: spinCount
+                    })
+                }).then(async (res) => ({ ok: res.ok, data: await res.json() }))
+                  .catch(() => ({ ok: false, data: { error: "Не вдалося зв'язатися із сервером." } }));
+
             if (!isDemo) {
-                try {
-                    const res = await fetch(`${API_BASE}/api/spin`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            user_id: tgUser.id,
-                            case_id: currentCase.id,
-                            count: spinCount
-                        })
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                        isSpinning = false;
-                        setControlsDisabled(false);
-                        showModal("⚠️", "Помилка", data.error || "Недостатньо балансу");
-                        return;
-                    }
-                    serverNewBalance = data.balance;
-                    if (typeof data.win === "number") totalWin = data.win;
-                    setBalance(balance - (typeof data.cost === "number" ? data.cost : totalCost));
-                } catch (e) {
-                    isSpinning = false;
-                    setControlsDisabled(false);
-                    showModal("⚠️", "Помилка з'єднання", "Не вдалося зв'язатися із сервером.");
-                    return;
-                }
+                setBalance(Math.max(0, balance - totalCost));
             }
 
             const totalCards = 44, winIndex = 37, cardWidth = 84, gap = 8, step = cardWidth + gap;
@@ -1568,6 +1556,19 @@
                 track.offsetHeight;
                 track.style.transition = `transform ${4.3 + row * 0.18}s cubic-bezier(0.12, 0.85, 0.18, 1)`;
                 track.style.transform = `translateX(-${targetX}px)`;
+            }
+
+            const result = await spinPromise;
+            if (!result.ok) {
+                isSpinning = false;
+                setControlsDisabled(false);
+                await syncUserBalance(true);
+                showModal("⚠️", "Помилка", result.data.error || "Недостатньо балансу");
+                return;
+            }
+            if (!isDemo) {
+                serverNewBalance = result.data.balance;
+                if (typeof result.data.win === "number") totalWin = result.data.win;
             }
 
             setTimeout(() => {
@@ -1711,38 +1712,23 @@
             let serverNewBalance = balance;
             let payout = upgTarget;
 
-            if (isDemo) {
-                won = roll < chance;
-            } else {
-                try {
-                    const res = await fetch(`${API_BASE}/api/upgrade`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ user_id: tgUser.id, bet: upgBet, target: upgTarget })
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                        isUpgrading = false;
-                        setUpgradeControlsDisabled(false);
-                        showModal("⚠️", "Помилка", data.error || "Не вдалося виконати апгрейд.");
-                        return;
-                    }
-                    won = Boolean(data.won);
-                    if (typeof data.roll === "number") roll = data.roll;
-                    if (typeof data.payout === "number") payout = data.payout;
-                    serverNewBalance = data.balance;
-                    setBalance(balance - upgBet);
-                } catch (e) {
-                    isUpgrading = false;
-                    setUpgradeControlsDisabled(false);
-                    showModal("⚠️", "Помилка з'єднання", "Не вдалося зв'язатися із сервером.");
-                    return;
-                }
+            const upgPromise = isDemo
+                ? Promise.resolve({ ok: true, data: { won: roll < chance, roll, payout: upgTarget, balance } })
+                : fetch(`${API_BASE}/api/upgrade`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ user_id: tgUser.id, bet: upgBet, target: upgTarget })
+                }).then(async (res) => ({ ok: res.ok, data: await res.json() }))
+                  .catch(() => ({ ok: false, data: { error: "Не вдалося зв'язатися із сервером." } }));
+
+            if (!isDemo) {
+                setBalance(Math.max(0, balance - upgBet));
             }
 
+            const previewWon = roll < chance;
             const winAngleMax = Math.max(1.2, (chance / 100) * 360 - 1.0);
             const loseAngleMin = Math.min(358.8, (chance / 100) * 360 + 1.0);
-            const stopDeg = won
+            const stopDeg = previewWon
                 ? Math.min(winAngleMax, Math.max(0.8, (roll / 100) * ((chance / 100) * 360)))
                 : Math.min(359.2, Math.max(loseAngleMin, loseAngleMin + Math.random() * Math.max(0.5, 359.2 - loseAngleMin)));
 
@@ -1753,6 +1739,20 @@
             orbit.style.transition = "transform 2.6s cubic-bezier(0.12, 0.86, 0.18, 1)";
             orbit.style.transform = `rotate(${nextAngle}deg)`;
             upgCurrentAngle = nextAngle;
+
+            const result = await upgPromise;
+            if (!result.ok) {
+                isUpgrading = false;
+                setUpgradeControlsDisabled(false);
+                await syncUserBalance(true);
+                showModal("⚠️", "Помилка", result.data.error || "Не вдалося виконати апгрейд.");
+                return;
+            }
+
+            won = Boolean(result.data.won);
+            if (typeof result.data.roll === "number") roll = result.data.roll;
+            if (typeof result.data.payout === "number") payout = result.data.payout;
+            if (!isDemo) serverNewBalance = result.data.balance;
 
             setTimeout(() => {
                 if (!isDemo) setBalance(serverNewBalance);
@@ -1914,6 +1914,10 @@
                 return;
             }
 
+            const actionBtn = document.getElementById("btn-mines-action");
+            actionBtn.disabled = true;
+            actionBtn.textContent = "⏳ Запуск...";
+
             try {
                 const res = await fetch(`${API_BASE}/api/mines/start`, {
                     method: "POST",
@@ -1922,6 +1926,7 @@
                 });
                 const data = await res.json();
                 if (!res.ok) {
+                    updateMinesUI(1.0, 0);
                     showModal("⚠️", "Помилка", data.error || "Не вдалося почати гру.");
                     return;
                 }
@@ -1933,6 +1938,7 @@
                 renderMinesGrid();
                 updateMinesUI(1.0, calcMinesPayoutClient(bet, 1.0));
             } catch (e) {
+                updateMinesUI(1.0, 0);
                 showModal("⚠️", "Помилка мережі", "Не вдалося зв'язатися із сервером.");
             }
         }
@@ -1976,6 +1982,13 @@
                 return;
             }
 
+            const cells = document.querySelectorAll("#mines-grid .mine-cell");
+            const clickedBtn = cells[cell];
+            if (clickedBtn) {
+                clickedBtn.disabled = true;
+                clickedBtn.textContent = "⏳";
+            }
+
             try {
                 const res = await fetch(`${API_BASE}/api/mines/open`, {
                     method: "POST",
@@ -1984,6 +1997,7 @@
                 });
                 const data = await res.json();
                 if (!res.ok) {
+                    renderMinesGrid();
                     showModal("⚠️", "Помилка", data.error || "Помилка ходу.");
                     return;
                 }
@@ -2006,6 +2020,7 @@
                     updateMinesUI(data.multiplier, data.potential_win);
                 }
             } catch (e) {
+                renderMinesGrid();
                 showModal("⚠️", "Помилка мережі", "Не вдалося відкрити клітинку.");
             }
         }
@@ -2022,6 +2037,10 @@
                 return;
             }
 
+            const actionBtn = document.getElementById("btn-mines-action");
+            actionBtn.disabled = true;
+            actionBtn.textContent = "⏳ Забираємо...";
+
             try {
                 const res = await fetch(`${API_BASE}/api/mines/cashout`, {
                     method: "POST",
@@ -2030,6 +2049,7 @@
                 });
                 const data = await res.json();
                 if (!res.ok) {
+                    updateMinesUI(calcMinesMultClient(minesCountSelected, minesOpened.length), calcMinesPayoutClient(minesCurrentBet, calcMinesMultClient(minesCountSelected, minesOpened.length)));
                     showModal("⚠️", "Помилка", data.error || "Не вдалося забрати виграш.");
                     return;
                 }
@@ -2079,7 +2099,7 @@
                 const data = await res.json();
                 if (tg && tg.openInvoice) {
                     tg.openInvoice(data.invoice_link, async function(status) {
-                        if (status === "paid") setTimeout(async () => { await syncUserBalance(); showModal("✅", "Оплата успішна!", "Баланс LUD поповнено!"); }, 1500);
+                        if (status === "paid") setTimeout(async () => { await syncUserBalance(true); showModal("✅", "Оплата успішна!", "Баланс LUD поповнено!"); }, 1500);
                     });
                 } else {
                     window.open(data.invoice_link, "_blank");
@@ -2133,7 +2153,7 @@
         renderCasesCatalog();
         syncUpgradeUI();
         renderMinesGrid();
-        syncUserBalance();
+        syncUserBalance(true);
     </script>
 </body>
 </html>
