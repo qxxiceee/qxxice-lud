@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import os
 import random
@@ -98,6 +99,11 @@ MINES_CONFIG = {
     15: 36,  # 6x6
 }
 
+# Сліпий Торг (Blind Trade): RTP 80% + порожні слоти 0 LUD
+BLIND_MIN_BET = 25
+BLIND_MAX_BET = 300
+BLIND_RTP = 0.80
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -152,6 +158,54 @@ def calc_mines_multiplier(mines_count: int, safe_opened: int) -> float:
 
 def calc_mines_payout(bet: int, mult: float) -> int:
     return min(int(bet * mult), bet * MINES_MAX_PAYOUT_MULT)
+
+
+def _generate_blind_pack(bet: int) -> tuple[list[dict], int, str]:
+    pool = [
+        ("💨", "Пусто", 0.0, 22),
+        ("🧊", "Крижинка", 0.14, 36),
+        ("🧦", "Шкарпетка", 0.28, 22),
+        ("🔔", "Дзвіночок", 0.55, 11),
+        ("🕯️", "Свічка", 1.05, 6),
+        ("🎄", "Ялинка", 2.40, 3),
+    ]
+    cards = []
+    total_w = sum(w for _, _, _, w in pool)
+    for _ in range(3):
+        r = random.uniform(0, total_w)
+        acc = 0.0
+        chosen = pool[0]
+        for icon, label, mult, w in pool:
+            acc += w
+            if r <= acc:
+                chosen = (icon, label, mult, w)
+                break
+        amt = 0 if chosen[2] == 0.0 else max(1, int(round(bet * chosen[2] * random.uniform(0.8, 1.12))))
+        cards.append({"icon": chosen[0], "label": chosen[1], "amount": amt})
+
+    total_cards = sum(c["amount"] for c in cards)
+    target_ev = bet * BLIND_RTP
+    offer = int(
+        max(
+            5,
+            min(
+                round(bet * 1.05),
+                min(total_cards * 0.9 + 5, target_ev * random.uniform(0.75, 1.15)),
+            ),
+        )
+    )
+
+    max_amt = max(c["amount"] for c in cards)
+    if max_amt >= bet * 1.8:
+        hint = "🔥 У паку є рідкісний дроп"
+    elif total_cards < bet * 0.7:
+        hint = "🧊 Пак виглядає слабко"
+    elif offer < bet * 0.8:
+        hint = "💼 Банк тисне низьким оффером"
+    else:
+        hint = "❄️ Сліпий сигнал: ризик високий"
+
+    return cards, offer, hint
 
 
 # === БАЗА ДАНИХ (POSTGRESQL З ПЕРЕВИКОРИСТАННЯМ З'ЄДНАННЯ) ===
@@ -257,6 +311,18 @@ def init_db() -> None:
                     mines_count INTEGER NOT NULL,
                     mines_positions TEXT NOT NULL,
                     opened_cells TEXT DEFAULT '',
+                    status TEXT DEFAULT 'active'
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS blind_trades (
+                    user_id BIGINT PRIMARY KEY,
+                    bet BIGINT NOT NULL,
+                    cards_json TEXT NOT NULL,
+                    offer BIGINT NOT NULL,
+                    hint TEXT NOT NULL,
                     status TEXT DEFAULT 'active'
                 )
                 """
@@ -1186,6 +1252,107 @@ async def api_mines_cashout(request: web.Request) -> web.Response:
     return web.json_response(payload, status=status, headers=cors_headers())
 
 
+# === API СЛІПИЙ ТОРГ (BLIND TRADE) ===
+async def api_blind_start(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    bet = int(data["bet"])
+    if not (BLIND_MIN_BET <= bet <= BLIND_MAX_BET):
+        return web.json_response(
+            {"error": f"Ставка від {BLIND_MIN_BET} до {BLIND_MAX_BET} LUD"},
+            status=400,
+            headers=cors_headers(),
+        )
+
+    async with _db_lock:
+        bal, _ = await asyncio.to_thread(ensure_user, user_id)
+        if bal < bet:
+            return web.json_response({"error": "Недостатньо LUD", "balance": bal}, status=400, headers=cors_headers())
+
+        cards, offer, hint = _generate_blind_pack(bet)
+
+        def _save() -> bool:
+            conn = get_conn()
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT status FROM blind_trades WHERE user_id = %s", (user_id,))
+                    row = cur.fetchone()
+                    if row and row[0] == "active":
+                        return False
+                    cur.execute(
+                        """
+                        INSERT INTO blind_trades (user_id, bet, cards_json, offer, hint, status)
+                        VALUES (%s, %s, %s, %s, %s, 'active')
+                        ON CONFLICT (user_id) DO UPDATE SET
+                            bet = EXCLUDED.bet, cards_json = EXCLUDED.cards_json,
+                            offer = EXCLUDED.offer, hint = EXCLUDED.hint, status = 'active'
+                        """,
+                        (user_id, bet, json.dumps(cards, ensure_ascii=False), offer, hint),
+                    )
+                conn.commit()
+                return True
+            except Exception:
+                conn.rollback()
+                raise
+
+        ok = await asyncio.to_thread(_save)
+        if not ok:
+            return web.json_response({"error": "У вас уже є активний торг"}, status=400, headers=cors_headers())
+
+        new_bal = await asyncio.to_thread(update_balance_and_bank, user_id, -bet, bet)
+
+    return web.json_response({"balance": new_bal, "bet": bet, "offer": offer, "hint": hint}, headers=cors_headers())
+
+
+async def api_blind_resolve(request: web.Request) -> web.Response:
+    data = await request.json()
+    user_id = int(data["user_id"])
+    choice = str(data.get("choice", "open"))
+    if choice not in ("offer", "open"):
+        return web.json_response({"error": "Некоректний вибір"}, status=400, headers=cors_headers())
+
+    async with _db_lock:
+        def _load_and_close():
+            conn = get_conn()
+            try:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT bet, cards_json, offer, status FROM blind_trades WHERE user_id = %s",
+                        (user_id,),
+                    )
+                    row = cur.fetchone()
+                    if not row or row[3] != "active":
+                        return None
+                    bet, cards_json, offer, _ = row
+                    cur.execute("UPDATE blind_trades SET status = 'resolved' WHERE user_id = %s", (user_id,))
+                conn.commit()
+                return int(bet), json.loads(cards_json), int(offer)
+            except Exception:
+                conn.rollback()
+                raise
+
+        loaded = await asyncio.to_thread(_load_and_close)
+        if not loaded:
+            return web.json_response({"error": "Немає активного торгу"}, status=400, headers=cors_headers())
+
+        bet, cards, offer = loaded
+        cards_sum = sum(int(c["amount"]) for c in cards)
+        payout = offer if choice == "offer" else cards_sum
+        new_bal = await asyncio.to_thread(update_balance_and_bank, user_id, payout, -payout)
+
+    return web.json_response(
+        {
+            "choice": choice,
+            "payout": payout,
+            "offer": offer,
+            "cards_sum": cards_sum,
+            "cards": cards,
+            "balance": new_bal,
+        },
+        headers=cors_headers(),
+    )
+
+
 async def api_withdraw(request: web.Request) -> web.Response:
     data = await request.json()
     user_id = int(data["user_id"])
@@ -1275,6 +1442,8 @@ async def main() -> None:
     app.router.add_post("/api/mines/start", api_mines_start)
     app.router.add_post("/api/mines/open", api_mines_open)
     app.router.add_post("/api/mines/cashout", api_mines_cashout)
+    app.router.add_post("/api/blind/start", api_blind_start)
+    app.router.add_post("/api/blind/resolve", api_blind_resolve)
     app.router.add_post("/api/withdraw", api_withdraw)
 
     runner = web.AppRunner(app)

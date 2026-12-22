@@ -14,8 +14,18 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        :root {
+            --neon: #00f5d4;
+            --neon-soft: rgba(0, 245, 212, 0.22);
+            --neon-glow: rgba(0, 245, 212, 0.45);
+            --obsidian: #050507;
+        }
+
         body {
-            background: #121524;
+            background:
+                radial-gradient(circle at 15% 10%, rgba(0, 245, 212, 0.09), transparent 35%),
+                radial-gradient(circle at 85% 85%, rgba(0, 245, 212, 0.06), transparent 40%),
+                var(--obsidian);
             color: #ffffff;
             min-height: 100vh;
             padding-bottom: 84px;
@@ -30,26 +40,29 @@
             justify-content: space-between;
             align-items: center;
             padding: 14px 16px;
-            background: rgba(18, 21, 36, 0.94);
+            background: rgba(5, 5, 7, 0.92);
             backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid var(--neon-soft);
+            box-shadow: 0 4px 24px rgba(0, 245, 212, 0.08);
         }
 
         .logo {
             font-size: 20px;
             font-weight: 800;
-            background: linear-gradient(90deg, #00f2fe, #a855f7);
+            background: linear-gradient(90deg, #ffffff 0%, var(--neon) 100%);
             -webkit-background-clip: text;
             background-clip: text;
             -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px var(--neon-glow));
         }
 
         .balance-pill {
             display: flex;
             align-items: center;
             gap: 8px;
-            background: #1d2238;
-            border: 1px solid rgba(168, 85, 247, 0.35);
+            background: #0a0b10;
+            border: 1px solid var(--neon);
+            box-shadow: 0 0 14px var(--neon-soft), inset 0 0 10px rgba(0, 245, 212, 0.08);
             padding: 6px 10px 6px 12px;
             border-radius: 999px;
             font-weight: 700;
@@ -61,26 +74,48 @@
             height: 24px;
             border-radius: 50%;
             border: none;
-            background: linear-gradient(135deg, #00f2fe, #a855f7);
-            color: #0d0f17;
+            background: linear-gradient(135deg, var(--neon), #00bbf9);
+            color: #050507;
             font-weight: 900;
             font-size: 16px;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
+            box-shadow: 0 0 16px var(--neon-glow);
         }
 
-        .container { padding: 14px 16px; }
-        .tab-section, .subview { display: none; }
-        .tab-section.active, .subview.active { display: block; animation: fadeIn 0.2s ease; }
+        .container {
+            padding: 14px 16px;
+        }
+
+        .tab-section,
+        .subview {
+            display: none;
+        }
+
+        .tab-section.active,
+        .subview.active {
+            display: block;
+            animation: fadeIn 0.2s ease;
+        }
 
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
-        h2 { font-size: 18px; margin-bottom: 12px; color: #f3f4f6; }
+        h2 {
+            font-size: 18px;
+            margin-bottom: 12px;
+            color: #f3f4f6;
+        }
 
         .sub-header {
             display: flex;
@@ -91,8 +126,8 @@
         }
 
         .back-btn {
-            background: #1f2540;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: #101218;
+            border: 1px solid rgba(255, 255, 255, 0.14);
             color: #e5e7eb;
             padding: 7px 12px;
             border-radius: 10px;
@@ -102,9 +137,10 @@
         }
 
         .info-btn {
-            background: rgba(0, 242, 254, 0.12);
-            border: 1px solid rgba(0, 242, 254, 0.35);
-            color: #00f2fe;
+            background: rgba(0, 245, 212, 0.1);
+            border: 1px solid var(--neon);
+            color: var(--neon);
+            text-shadow: 0 0 8px var(--neon-soft);
             padding: 7px 12px;
             border-radius: 10px;
             font-size: 13px;
@@ -119,23 +155,41 @@
         }
 
         .select-card {
-            background: linear-gradient(160deg, #1e2540 0%, #161a2e 100%);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: linear-gradient(160deg, #101218 0%, #07080b 100%);
+            border: 1px solid rgba(0, 245, 212, 0.24);
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), inset 0 0 16px rgba(0, 245, 212, 0.04);
             border-radius: 16px;
             padding: 16px 12px;
             text-align: center;
             cursor: pointer;
         }
 
-        .select-card:active { transform: scale(0.97); border-color: #00f2fe; }
-        .select-card .big-ico { font-size: 42px; margin-bottom: 8px; }
-        .select-card .title { font-weight: 800; font-size: 15px; margin-bottom: 4px; }
-        .select-card .sub { font-size: 12px; color: #9ca3af; }
+        .select-card:active {
+            transform: scale(0.97);
+            border-color: var(--neon);
+            box-shadow: 0 0 22px var(--neon-glow);
+        }
+
+        .select-card .big-ico {
+            font-size: 42px;
+            margin-bottom: 8px;
+        }
+
+        .select-card .title {
+            font-weight: 800;
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+
+        .select-card .sub {
+            font-size: 12px;
+            color: #9ca3af;
+        }
 
         .select-card.winter-card {
-            background: linear-gradient(160deg, #132842 0%, #1d1b36 55%, #111829 100%);
-            border: 1px solid rgba(125, 211, 252, 0.45);
-            box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+            background: linear-gradient(160deg, #0d1d2e 0%, #090d16 60%, #05070c 100%);
+            border: 1px solid rgba(125, 211, 252, 0.5);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.16);
             position: relative;
             overflow: hidden;
         }
@@ -157,23 +211,25 @@
             margin-top: 8px;
             padding: 4px 10px;
             border-radius: 999px;
-            background: rgba(0, 242, 254, 0.12);
-            color: #00f2fe;
+            background: rgba(0, 245, 212, 0.1);
+            border: 1px solid var(--neon);
+            color: var(--neon);
             font-weight: 800;
             font-size: 12px;
         }
 
         .case-room {
-            background: linear-gradient(145deg, #1e2540 0%, #15192b 100%);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: linear-gradient(160deg, #101218 0%, #07080b 100%);
+            border: 1px solid rgba(0, 245, 212, 0.24);
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), inset 0 0 16px rgba(0, 245, 212, 0.04);
             border-radius: 18px;
             padding: 14px;
             position: relative;
         }
 
         .case-room.winter-room {
-            background: linear-gradient(155deg, #132945 0%, #1b1a36 55%, #0f1526 100%);
-            border: 1px solid rgba(125, 211, 252, 0.4);
+            background: linear-gradient(155deg, #0d1d2e 0%, #090d16 55%, #05070c 100%);
+            border: 1px solid rgba(125, 211, 252, 0.45);
             box-shadow: inset 0 0 28px rgba(56, 189, 248, 0.12);
             overflow: hidden;
         }
@@ -215,20 +271,29 @@
             align-items: center;
             justify-content: space-between;
             margin-bottom: 12px;
-            background: #101322;
+            background: #07080c;
             padding: 6px;
             border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.08);
         }
 
-        .multi-label { font-size: 12px; color: #9ca3af; padding-left: 8px; font-weight: 600; }
-        .multi-btns { display: flex; gap: 6px; }
+        .multi-label {
+            font-size: 12px;
+            color: #9ca3af;
+            padding-left: 8px;
+            font-weight: 600;
+        }
+
+        .multi-btns {
+            display: flex;
+            gap: 6px;
+        }
 
         .multi-btn {
             padding: 6px 14px;
             border-radius: 8px;
             border: none;
-            background: #1d233a;
+            background: #141722;
             color: #9ca3af;
             font-weight: 800;
             font-size: 13px;
@@ -236,8 +301,8 @@
         }
 
         .multi-btn.active {
-            background: linear-gradient(90deg, #00f2fe, #a855f7);
-            color: #0d0f17;
+            background: linear-gradient(90deg, var(--neon), #00bbf9);
+            color: #050507;
         }
 
         .roulettes-container {
@@ -253,15 +318,10 @@
             position: relative;
             width: 100%;
             height: 98px;
-            background: #0b0d17;
+            background: #040507;
             border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(0, 245, 212, 0.25);
             overflow: hidden;
-        }
-
-        .winter-room .roulette-wrapper {
-            border-color: rgba(186, 230, 253, 0.35);
-            box-shadow: 0 0 14px rgba(125, 211, 252, 0.1);
         }
 
         .roulette-pointer {
@@ -270,8 +330,8 @@
             bottom: 0;
             left: 50%;
             width: 3px;
-            background: #facc15;
-            box-shadow: 0 0 10px #facc15;
+            background: var(--neon);
+            box-shadow: 0 0 12px var(--neon);
             transform: translateX(-50%);
             z-index: 10;
         }
@@ -289,7 +349,7 @@
             flex: 0 0 84px;
             height: 82px;
             border-radius: 10px;
-            background: #161b2c;
+            background: #10131c;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -298,7 +358,11 @@
             user-select: none;
         }
 
-        .roulette-item .val { font-size: 16px; font-weight: 800; }
+        .roulette-item .val {
+            font-size: 16px;
+            font-weight: 800;
+        }
+
         .roulette-item .item-name {
             font-size: 9px;
             color: #cbd5e1;
@@ -309,14 +373,38 @@
             margin-top: 1px;
         }
 
-        .rarity-industrial { border-bottom-color: #38bdf8; background: linear-gradient(180deg, #162336, #18324f); }
-        .rarity-milspec { border-bottom-color: #3b82f6; background: linear-gradient(180deg, #161f38, #1b2d5c); }
-        .rarity-restricted { border-bottom-color: #a855f7; background: linear-gradient(180deg, #231838, #361d5c); }
-        .rarity-classified { border-bottom-color: #ec4899; background: linear-gradient(180deg, #33162b, #541b44); }
-        .rarity-covert { border-bottom-color: #ef4444; background: linear-gradient(180deg, #36161a, #5c1b22); }
-        .rarity-gold { border-bottom-color: #facc15; background: linear-gradient(180deg, #362d12, #5c4b14); color: #fde047; }
+        .rarity-industrial {
+            border-bottom-color: #38bdf8;
+            background: linear-gradient(180deg, #101d2d, #122940);
+        }
 
-        /* === АПГРЕЙДЕР У СТИЛІ RUBUP === */
+        .rarity-milspec {
+            border-bottom-color: #3b82f6;
+            background: linear-gradient(180deg, #10182d, #16244b);
+        }
+
+        .rarity-restricted {
+            border-bottom-color: #a855f7;
+            background: linear-gradient(180deg, #1c132d, #2c174d);
+        }
+
+        .rarity-classified {
+            border-bottom-color: #ec4899;
+            background: linear-gradient(180deg, #2b1224, #451638);
+        }
+
+        .rarity-covert {
+            border-bottom-color: #ef4444;
+            background: linear-gradient(180deg, #2b1216, #4a161d);
+        }
+
+        .rarity-gold {
+            border-bottom-color: #facc15;
+            background: linear-gradient(180deg, #2e250f, #4f3e12);
+            color: #fde047;
+        }
+
+        /* === АПГРЕЙДЕР === */
         .rubup-stage {
             position: relative;
             width: 232px;
@@ -336,7 +424,7 @@
 
         .rubup-outer-ring {
             fill: none;
-            stroke: #2a314c;
+            stroke: #1b202e;
             stroke-width: 14;
         }
 
@@ -353,9 +441,9 @@
             width: 162px;
             height: 162px;
             border-radius: 50%;
-            background: radial-gradient(circle at center, #2b3354 0%, #15192b 72%, #0e1120 100%);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.6);
+            background: radial-gradient(circle at center, #141b26 0%, #0a0c12 72%, #050507 100%);
+            border: 1px solid rgba(0, 245, 212, 0.28);
+            box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.7);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -368,13 +456,12 @@
             font-size: 46px;
             line-height: 1;
             margin-bottom: 6px;
-            filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
         }
 
         .rubup-center-val {
             font-size: 16px;
             font-weight: 900;
-            color: #fde047;
+            color: var(--neon);
         }
 
         .rubup-center-sub {
@@ -402,8 +489,8 @@
             height: 0;
             border-left: 9px solid transparent;
             border-right: 9px solid transparent;
-            border-top: 18px solid #fde047;
-            filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.95));
+            border-top: 18px solid var(--neon);
+            filter: drop-shadow(0 0 8px var(--neon));
         }
 
         .rubup-chance-line {
@@ -424,8 +511,8 @@
         .rubup-chance-line .val {
             font-size: 28px;
             font-weight: 900;
-            color: #fde047;
-            letter-spacing: 0.4px;
+            color: var(--neon);
+            text-shadow: 0 0 12px var(--neon-soft);
         }
 
         .rubup-pair {
@@ -437,7 +524,7 @@
         }
 
         .rubup-box {
-            background: #1b2036;
+            background: #0d0f16;
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 16px;
             padding: 10px 12px;
@@ -447,8 +534,7 @@
         }
 
         .rubup-box.target {
-            border-color: rgba(96, 165, 250, 0.5);
-            box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.25);
+            border-color: rgba(0, 245, 212, 0.45);
         }
 
         .rubup-box .head {
@@ -473,7 +559,7 @@
             width: 100%;
             background: transparent;
             border: none;
-            color: #fde047;
+            color: var(--neon);
             font-size: 20px;
             font-weight: 900;
             outline: none;
@@ -490,13 +576,13 @@
             width: 30px;
             height: 30px;
             border-radius: 50%;
-            background: #222842;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: #141722;
+            border: 1px solid rgba(0, 245, 212, 0.25);
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 14px;
-            color: #e5e7eb;
+            color: var(--neon);
             font-weight: 900;
         }
 
@@ -509,14 +595,16 @@
             scrollbar-width: none;
         }
 
-        .rubup-chips-row::-webkit-scrollbar { display: none; }
+        .rubup-chips-row::-webkit-scrollbar {
+            display: none;
+        }
 
         .rubup-chip {
             flex: 0 0 auto;
             padding: 8px 14px;
             border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.12);
-            background: #1d233a;
+            background: #10131c;
             color: #e5e7eb;
             font-size: 13px;
             font-weight: 800;
@@ -524,9 +612,9 @@
         }
 
         .rubup-chip.active {
-            background: #2a3357;
-            border-color: #fde047;
-            color: #fde047;
+            background: rgba(0, 245, 212, 0.14);
+            border-color: var(--neon);
+            color: var(--neon);
         }
 
         .rubup-btn-upgrade {
@@ -534,12 +622,12 @@
             padding: 15px;
             border: none;
             border-radius: 16px;
-            background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
-            color: #121524;
+            background: linear-gradient(135deg, var(--neon) 0%, #00bbf9 100%);
+            color: #050507;
             font-size: 17px;
             font-weight: 900;
             cursor: pointer;
-            box-shadow: 0 8px 20px rgba(245, 158, 11, 0.25);
+            box-shadow: 0 0 24px var(--neon-glow);
             margin-bottom: 8px;
         }
 
@@ -562,13 +650,13 @@
             line-height: 1.35;
         }
 
-        /* === МІНИ (MINES) === */
+        /* === МІНИ === */
         .mines-stats {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #101322;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #07080c;
+            border: 1px solid rgba(0, 245, 212, 0.22);
             border-radius: 12px;
             padding: 10px 14px;
             margin-bottom: 12px;
@@ -586,8 +674,8 @@
         .mine-cell {
             aspect-ratio: 1 / 1;
             border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            background: linear-gradient(145deg, #252c4a, #171c31);
+            border: 1px solid rgba(0, 245, 212, 0.2);
+            background: linear-gradient(145deg, #161b29, #0b0e16);
             color: #fff;
             font-size: 24px;
             font-weight: 800;
@@ -598,7 +686,9 @@
             transition: transform 0.12s ease, background 0.15s ease;
         }
 
-        .mine-cell:active { transform: scale(0.94); }
+        .mine-cell:active {
+            transform: scale(0.94);
+        }
 
         .mine-cell.safe {
             background: linear-gradient(145deg, #065f46, #047857);
@@ -618,7 +708,236 @@
             opacity: 0.85;
         }
 
-        .mine-cell:disabled { cursor: default; }
+        .mine-cell:disabled {
+            cursor: default;
+        }
+
+        /* === СЛІПИЙ ТОРГ === */
+        .blind-room {
+            background: radial-gradient(circle at 50% 0%, rgba(0, 245, 212, 0.16) 0%, #090a0f 55%, #030305 100%);
+            border: 1px solid var(--neon);
+            box-shadow: 0 0 32px rgba(0, 245, 212, 0.18), inset 0 0 28px rgba(0, 245, 212, 0.08);
+            border-radius: 20px;
+            padding: 16px 14px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .blind-room::before {
+            content: "";
+            position: absolute;
+            inset: -40%;
+            background: conic-gradient(from 0deg, transparent 0 310deg, rgba(0, 245, 212, 0.22) 340deg, transparent 360deg);
+            animation: blindAuraSpin 9s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes blindAuraSpin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .blind-hint-pill {
+            position: relative;
+            z-index: 2;
+            background: rgba(5, 5, 7, 0.85);
+            border: 1px solid var(--neon);
+            border-radius: 14px;
+            padding: 9px 12px;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--neon);
+            margin-bottom: 14px;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 0 18px var(--neon-soft);
+        }
+
+        .blind-cards-grid {
+            position: relative;
+            z-index: 2;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 14px;
+            perspective: 900px;
+        }
+
+        .blind-card-slot {
+            height: 128px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.85s cubic-bezier(0.22, 1.25, 0.36, 1);
+        }
+
+        .blind-card-slot.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .blind-card-slot.active-flip {
+            box-shadow: 0 0 22px var(--neon-glow);
+            border-radius: 16px;
+        }
+
+        .blind-face {
+            position: absolute;
+            inset: 0;
+            border-radius: 16px;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 6px;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        .blind-face.back {
+            background: linear-gradient(155deg, #11161f 0%, #06070a 100%);
+            border: 1px solid var(--neon);
+            box-shadow: 0 0 18px rgba(0, 245, 212, 0.2), inset 0 0 18px rgba(0, 245, 212, 0.12);
+        }
+
+        .blind-face.back::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -120%;
+            width: 60%;
+            height: 100%;
+            background: linear-gradient(110deg, transparent, rgba(0, 245, 212, 0.28), transparent);
+            transform: skewX(-20deg);
+            animation: blindShimmer 3.2s infinite;
+        }
+
+        @keyframes blindShimmer {
+            0% {
+                left: -120%;
+            }
+            45%,
+            100% {
+                left: 160%;
+            }
+        }
+
+        .blind-face.back .q-ico {
+            font-size: 34px;
+            filter: drop-shadow(0 0 12px var(--neon));
+            animation: blindFloat 2.4s ease-in-out infinite;
+        }
+
+        @keyframes blindFloat {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-4px);
+            }
+        }
+
+        .blind-face.front {
+            transform: rotateY(180deg);
+            background: linear-gradient(160deg, #121c28 0%, #080b10 100%);
+            border: 1px solid rgba(56, 189, 248, 0.55);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+        }
+
+        .blind-face.front.empty-card {
+            background: linear-gradient(160deg, #151720 0%, #090a0e 100%);
+            border-color: rgba(148, 163, 184, 0.45);
+            box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.65);
+        }
+
+        .blind-face.front.tier-mid {
+            background: linear-gradient(160deg, #112a2b 0%, #070f12 100%);
+            border-color: var(--neon);
+            box-shadow: 0 0 22px var(--neon-soft);
+        }
+
+        .blind-face.front.tier-high {
+            background: linear-gradient(160deg, #3b2a08 0%, #140f05 100%);
+            border-color: #fde047;
+            box-shadow: 0 0 26px rgba(250, 204, 21, 0.45);
+        }
+
+        .blind-face.front .c-ico {
+            font-size: 34px;
+            margin-bottom: 4px;
+        }
+
+        .blind-face.front .c-val {
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--neon);
+        }
+
+        .blind-face.front.empty-card .c-val {
+            color: #94a3b8;
+        }
+
+        .blind-face.front.tier-high .c-val {
+            color: #fde047;
+        }
+
+        .blind-face.front .c-lbl {
+            font-size: 10px;
+            color: #cbd5e1;
+            margin-top: 2px;
+        }
+
+        .blind-offer-banner {
+            position: relative;
+            z-index: 2;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(90deg, rgba(0, 245, 212, 0.14), rgba(0, 0, 0, 0.85));
+            border: 1px solid var(--neon);
+            border-radius: 14px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            animation: offerPulse 1.8s ease-in-out infinite;
+        }
+
+        .blind-offer-banner #blind-offer-val {
+            color: var(--neon) !important;
+            text-shadow: 0 0 12px var(--neon-glow);
+        }
+
+        @keyframes offerPulse {
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 rgba(0, 245, 212, 0.2);
+            }
+            50% {
+                box-shadow: 0 0 18px 2px rgba(0, 245, 212, 0.35);
+            }
+        }
+
+        .blind-actions-grid {
+            position: relative;
+            z-index: 2;
+            display: none;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .blind-skip-bar {
+            position: relative;
+            z-index: 2;
+            display: none;
+            margin-top: 10px;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+            background: #07080c;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 8px 12px;
+        }
 
         .action-row {
             position: relative;
@@ -633,11 +952,12 @@
             padding: 12px;
             border: none;
             border-radius: 12px;
-            background: linear-gradient(90deg, #00f2fe, #a855f7);
-            color: #0d0f17;
+            background: linear-gradient(135deg, var(--neon), #00bbf9);
+            color: #050507;
             font-weight: 800;
             font-size: 14px;
             cursor: pointer;
+            box-shadow: 0 0 16px var(--neon-glow);
         }
 
         .btn-demo {
@@ -645,21 +965,24 @@
             padding: 11px;
             border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.14);
-            background: #1d233a;
+            background: #10131c;
             color: #e5e7eb;
             font-weight: 700;
             font-size: 13px;
             cursor: pointer;
         }
 
-        .btn-primary:disabled, .btn-demo:disabled, .multi-btn:disabled, .rubup-chip:disabled {
+        .btn-primary:disabled,
+        .btn-demo:disabled,
+        .multi-btn:disabled,
+        .rubup-chip:disabled {
             opacity: 0.45;
             cursor: not-allowed;
         }
 
         .card {
-            background: #181d33;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: linear-gradient(160deg, #101218 0%, #07080b 100%);
+            border: 1px solid rgba(0, 245, 212, 0.22);
             border-radius: 16px;
             padding: 16px;
             margin-bottom: 12px;
@@ -676,21 +999,22 @@
             width: 52px;
             height: 52px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #00f2fe, #a855f7);
+            background: linear-gradient(135deg, var(--neon), #00bbf9);
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 22px;
             font-weight: 800;
-            color: #0d0f17;
+            color: #050507;
+            box-shadow: 0 0 16px var(--neon-glow);
         }
 
         .stars-pack {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #1f2540;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: #0d0f16;
+            border: 1px solid rgba(0, 245, 212, 0.18);
             border-radius: 12px;
             padding: 12px;
             margin-bottom: 8px;
@@ -700,8 +1024,8 @@
             padding: 8px 14px;
             border-radius: 10px;
             border: none;
-            background: linear-gradient(90deg, #facc15, #f59e0b);
-            color: #0d0f17;
+            background: linear-gradient(90deg, var(--neon), #00bbf9);
+            color: #050507;
             font-weight: 800;
             font-size: 13px;
             cursor: pointer;
@@ -723,9 +1047,9 @@
         .task-link-btn {
             padding: 8px 10px;
             border-radius: 10px;
-            border: 1px solid rgba(0, 242, 254, 0.35);
-            background: rgba(0, 242, 254, 0.12);
-            color: #00f2fe;
+            border: 1px solid var(--neon);
+            background: rgba(0, 245, 212, 0.1);
+            color: var(--neon);
             font-weight: 700;
             font-size: 12px;
             text-decoration: none;
@@ -738,15 +1062,15 @@
             padding: 8px 12px;
             border-radius: 10px;
             border: none;
-            background: linear-gradient(90deg, #00f2fe, #a855f7);
-            color: #0d0f17;
+            background: linear-gradient(90deg, var(--neon), #00bbf9);
+            color: #050507;
             font-weight: 800;
             font-size: 12px;
             cursor: pointer;
         }
 
         .task-btn:disabled {
-            background: #252c44;
+            background: #1c202c;
             color: #9ca3af;
             opacity: 0.85;
             cursor: not-allowed;
@@ -755,7 +1079,7 @@
         .modal-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(0, 0, 0, 0.78);
+            background: rgba(0, 0, 0, 0.82);
             display: none;
             align-items: center;
             justify-content: center;
@@ -763,13 +1087,16 @@
             padding: 20px;
         }
 
-        .modal-backdrop.open { display: flex; }
+        .modal-backdrop.open {
+            display: flex;
+        }
 
         .modal {
             width: 100%;
             max-width: 350px;
-            background: #171c2c;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: #0c0e14;
+            border: 1px solid var(--neon);
+            box-shadow: 0 0 28px var(--neon-soft);
             border-radius: 20px;
             padding: 20px;
             text-align: center;
@@ -783,10 +1110,10 @@
             align-items: center;
             padding: 8px 10px;
             border-radius: 10px;
-            background: #111522;
+            background: #07080c;
             margin-bottom: 6px;
             font-size: 13px;
-            border-left: 4px solid #6b7280;
+            border-left: 4px solid var(--neon);
         }
 
         .bottom-nav {
@@ -795,8 +1122,8 @@
             left: 0;
             right: 0;
             height: 68px;
-            background: #161a2e;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(5, 5, 7, 0.96);
+            border-top: 1px solid var(--neon-soft);
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             z-index: 30;
@@ -816,8 +1143,14 @@
             cursor: pointer;
         }
 
-        .nav-item span.ico { font-size: 20px; }
-        .nav-item.active { color: #fde047; }
+        .nav-item span.ico {
+            font-size: 20px;
+        }
+
+        .nav-item.active {
+            color: var(--neon);
+            text-shadow: 0 0 10px var(--neon-glow);
+        }
     </style>
 </head>
 <body>
@@ -831,7 +1164,6 @@
     </header>
 
     <main class="container">
-        <!-- ВКЛАДКА 1: ІГРИ -->
         <section id="tab-games" class="tab-section active">
             <div id="view-games-list" class="subview active">
                 <h2>🎮 Оберіть гру</h2>
@@ -867,17 +1199,12 @@
                     <div class="roulettes-container" id="roulettes-container"></div>
 
                     <div class="action-row">
-                        <button class="btn-primary" id="btn-spin-real" onclick="spinCases(false)">
-                            🔓 Відкрити · 50 LUD
-                        </button>
-                        <button class="btn-demo" id="btn-spin-demo" onclick="spinCases(true)">
-                            🎮 Демо (x1)
-                        </button>
+                        <button class="btn-primary" id="btn-spin-real" onclick="spinCases(false)">🔓 Відкрити · 50 LUD</button>
+                        <button class="btn-demo" id="btn-spin-demo" onclick="spinCases(true)">🎮 Демо (x1)</button>
                     </div>
                 </div>
             </div>
 
-            <!-- АПГРЕЙДЕР У СТИЛІ RUBUP -->
             <div id="view-upgrade" class="subview">
                 <div class="sub-header">
                     <button class="back-btn" id="btn-back-upgrade" onclick="openGamesView('games-list')">← Назад</button>
@@ -889,8 +1216,8 @@
                     <svg class="rubup-ring-svg" viewBox="0 0 232 232">
                         <defs>
                             <linearGradient id="rubupGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                <stop offset="0%" stop-color="#fde047"/>
-                                <stop offset="100%" stop-color="#f59e0b"/>
+                                <stop offset="0%" stop-color="#00f5d4"/>
+                                <stop offset="100%" stop-color="#00bbf9"/>
                             </linearGradient>
                         </defs>
                         <circle class="rubup-outer-ring" cx="116" cy="116" r="98"></circle>
@@ -952,9 +1279,7 @@
                     Мін. ставка — <b>1 LUD</b>, макс. ціль — <b>ставка × 50</b> (на ×2 шанс ~<b>48%</b>, на ×50 — <b>0.5%</b>).
                 </div>
 
-                <button class="rubup-btn-upgrade" id="btn-upg-real" onclick="runUpgrade(false)">
-                    ⌃ Покращити
-                </button>
+                <button class="rubup-btn-upgrade" id="btn-upg-real" onclick="runUpgrade(false)">⌃ Покращити</button>
 
                 <div class="rubup-secondary-row">
                     <button class="btn-demo" id="btn-upg-demo" onclick="runUpgrade(true)">🎮 Демо</button>
@@ -962,7 +1287,6 @@
                 </div>
             </div>
 
-            <!-- МІНИ (MINES) -->
             <div id="view-mines" class="subview">
                 <div class="sub-header">
                     <button class="back-btn" id="btn-back-mines" onclick="openGamesView('games-list')">← Назад</button>
@@ -972,7 +1296,7 @@
 
                 <div class="case-room">
                     <div class="mines-stats">
-                        <span>Множник: <strong style="color:#fde047;" id="mines-mult">×1.00</strong></span>
+                        <span>Множник: <strong style="color:var(--neon);" id="mines-mult">×1.00</strong></span>
                         <span>Виграш: <strong style="color:#34d399;" id="mines-potential">0 LUD</strong></span>
                     </div>
 
@@ -997,20 +1321,60 @@
                         </div>
                     </div>
 
-                    <button class="rubup-btn-upgrade" id="btn-mines-action" onclick="handleMinesAction()">
-                        🎮 Почати гру
-                    </button>
-                    <button class="btn-demo" id="btn-mines-demo" onclick="startMinesDemo()">
-                        🧪 Демо-гра
-                    </button>
+                    <button class="rubup-btn-upgrade" id="btn-mines-action" onclick="handleMinesAction()">🎮 Почати гру</button>
+                    <button class="btn-demo" id="btn-mines-demo" onclick="startMinesDemo()">🧪 Демо-гра</button>
+                </div>
+            </div>
+
+            <div id="view-blind" class="subview">
+                <div class="sub-header">
+                    <button class="back-btn" onclick="openGamesView('games-list')">← Назад</button>
+                    <div style="font-weight: 800; font-size: 15px;">🕵️ Сліпий Торг</div>
+                    <button class="info-btn" onclick="showModal('🕵️', 'Сліпий Торг', 'Отримуєш 3 закриті картки (є порожні слоти 0 LUD), підказку й оффер банку. Переворот іде по черзі (~3 сек/картка) з кнопкою «⏭ Пропустити».')">ℹ️</button>
+                </div>
+
+                <div class="blind-room">
+                    <div id="blind-hint" class="blind-hint-pill">✨ Оберіть ставку (25–300 LUD) та почніть торг</div>
+                    <div id="blind-cards" class="blind-cards-grid"></div>
+
+                    <div id="blind-offer-banner" class="blind-offer-banner">
+                        <span style="font-size:12px;font-weight:700;color:#e5e7eb;">💼 Оффер банку:</span>
+                        <span id="blind-offer-val" style="font-size:18px;font-weight:900;">0 LUD</span>
+                    </div>
+
+                    <div id="blind-setup" style="position:relative;z-index:2;">
+                        <div class="rubup-box" style="margin-bottom:10px;">
+                            <div class="head">Ставка (25–300 LUD)</div>
+                            <div class="rubup-box-row">
+                                <span class="rubup-box-icon">💎</span>
+                                <input type="number" id="blind-bet-input" min="25" max="300" value="50">
+                            </div>
+                        </div>
+                        <div class="action-row" style="grid-template-columns:1.4fr 1fr;">
+                            <button class="rubup-btn-upgrade" style="margin:0;padding:13px;font-size:15px;" id="btn-blind-start-real" onclick="startBlindTrade(false)">
+                                🤝 Почати торг
+                            </button>
+                            <button class="btn-demo" id="btn-blind-start-demo" onclick="startBlindTrade(true)">
+                                🎮 Демо
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="blind-actions" class="blind-actions-grid">
+                        <button class="btn-primary" id="btn-blind-offer" onclick="resolveBlindTrade('offer')">💰 Забрати</button>
+                        <button class="rubup-btn-upgrade" style="margin:0;padding:12px;font-size:14px;" id="btn-blind-open" onclick="resolveBlindTrade('open')">🃏 Відкрити 3</button>
+                    </div>
+
+                    <div id="blind-skip-bar" class="blind-skip-bar">
+                        <span id="blind-flip-progress" style="font-size:12px;color:#cbd5e1;font-weight:700;">Картка 1 з 3 (~3 сек)...</span>
+                        <button class="btn-demo" style="width:auto;padding:7px 12px;" onclick="skipBlindAnimation()">⏭ Пропустити</button>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <!-- ВКЛАДКА 2: ЗАВДАННЯ -->
         <section id="tab-tasks" class="tab-section">
             <h2>📋 Завдання</h2>
-
             <div class="card task-item">
                 <div>
                     <div style="font-weight: 700;">Підписатися на ТГК · +25 LUD</div>
@@ -1034,7 +1398,6 @@
             </div>
         </section>
 
-        <!-- ВКЛАДКА 3: ПРОФІЛЬ -->
         <section id="tab-profile" class="tab-section">
             <h2>👤 Профіль</h2>
             <div class="card">
@@ -1056,32 +1419,19 @@
         </section>
     </main>
 
-    <!-- Модальне вікно -->
     <div class="modal-backdrop" id="modal">
         <div class="modal">
             <div style="font-size: 42px; margin-bottom: 8px;" id="modal-icon">🎉</div>
             <h3 id="modal-title" style="margin-bottom: 8px;">Заголовок</h3>
             <div id="modal-body" style="font-size: 14px; color: #9ca3af; margin-bottom: 16px;"></div>
-            <div id="modal-actions">
-                <button class="btn-primary" onclick="closeModal()">Закрити</button>
-            </div>
+            <div id="modal-actions"><button class="btn-primary" onclick="closeModal()">Закрити</button></div>
         </div>
     </div>
 
-    <!-- Нижнє меню -->
     <nav class="bottom-nav">
-        <button class="nav-item active" onclick="switchTab('games', this)">
-            <span class="ico">🎮</span>
-            <span>Ігри</span>
-        </button>
-        <button class="nav-item" onclick="switchTab('tasks', this)">
-            <span class="ico">📋</span>
-            <span>Завдання</span>
-        </button>
-        <button class="nav-item" onclick="switchTab('profile', this)">
-            <span class="ico">👤</span>
-            <span>Профіль</span>
-        </button>
+        <button class="nav-item active" onclick="switchTab('games', this)"><span class="ico">🎮</span><span>Ігри</span></button>
+        <button class="nav-item" onclick="switchTab('tasks', this)"><span class="ico">📋</span><span>Завдання</span></button>
+        <button class="nav-item" onclick="switchTab('profile', this)"><span class="ico">👤</span><span>Профіль</span></button>
     </nav>
 
     <script>
@@ -1092,39 +1442,15 @@
         }
 
         const API_BASE = "";
-
         const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
             ? tg.initDataUnsafe.user
             : { id: 999999, first_name: "Тест", username: "test_user" };
 
         const GAMES_LIST = [
-            {
-                id: "cases",
-                title: "Кейси",
-                subtitle: "Відкривай та вибивай дроп",
-                icon: "📦",
-                onOpen: () => openGamesView("cases-list")
-            },
-            {
-                id: "upgrade",
-                title: "Апгрейдер",
-                subtitle: "Колесо шансу до ×50",
-                icon: "🎡",
-                onOpen: () => {
-                    syncUpgradeUI();
-                    openGamesView("upgrade");
-                }
-            },
-            {
-                id: "mines",
-                title: "Міни",
-                subtitle: "Поле 3×3–6×6 з мінами",
-                icon: "💣",
-                onOpen: () => {
-                    loadMinesState();
-                    openGamesView("mines");
-                }
-            }
+            { id: "cases", title: "Кейси", subtitle: "Відкривай та вибивай дроп", icon: "📦", onOpen: () => openGamesView("cases-list") },
+            { id: "upgrade", title: "Апгрейдер", subtitle: "Колесо шансу до ×50", icon: "🎡", onOpen: () => { syncUpgradeUI(); openGamesView("upgrade"); } },
+            { id: "mines", title: "Міни", subtitle: "Поле 3×3–6×6 з мінами", icon: "💣", onOpen: () => { loadMinesState(); openGamesView("mines"); } },
+            { id: "blind", title: "Сліпий Торг", subtitle: "Оффер банку чи 3 картки", icon: "🕵️", onOpen: () => openGamesView("blind") }
         ];
 
         const CASES_DATA = [
@@ -1135,12 +1461,12 @@
                 price: 50,
                 subtitle: "Класичний дроп LUD",
                 items: [
-                    { amount: 20,  weight: 60,   rarity: "industrial", icon: "🔵", label: "Ширпотреб" },
-                    { amount: 50,  weight: 26,   rarity: "milspec",    icon: "🔷", label: "Армійський" },
-                    { amount: 100, weight: 10,   rarity: "restricted", icon: "🟣", label: "Заборонений" },
-                    { amount: 200, weight: 3,    rarity: "classified", icon: "🩷", label: "Засекречений" },
-                    { amount: 350, weight: 0.7,  rarity: "covert",     icon: "🔴", label: "Таємний" },
-                    { amount: 500, weight: 0.3,  rarity: "gold",       icon: "👑", label: "Рідкісний" }
+                    { amount: 20, weight: 60, rarity: "industrial", icon: "🔵", label: "Ширпотреб" },
+                    { amount: 50, weight: 26, rarity: "milspec", icon: "🔷", label: "Армійський" },
+                    { amount: 100, weight: 10, rarity: "restricted", icon: "🟣", label: "Заборонений" },
+                    { amount: 200, weight: 3, rarity: "classified", icon: "🩷", label: "Засекречений" },
+                    { amount: 350, weight: 0.7, rarity: "covert", icon: "🔴", label: "Таємний" },
+                    { amount: 500, weight: 0.3, rarity: "gold", icon: "👑", label: "Рідкісний" }
                 ]
             },
             {
@@ -1152,12 +1478,12 @@
                 badge: "WINTER DROP",
                 subtitle: "Сніжний дроп до свят",
                 items: [
-                    { amount: 30,  weight: 45,  rarity: "industrial", icon: "🧊", label: "Крижинка" },
-                    { amount: 60,  weight: 28,  rarity: "milspec",    icon: "🧦", label: "Шкарпетка Ельфа" },
-                    { amount: 105, weight: 15,  rarity: "restricted", icon: "🔔", label: "Дзвіночок" },
+                    { amount: 30, weight: 45, rarity: "industrial", icon: "🧊", label: "Крижинка" },
+                    { amount: 60, weight: 28, rarity: "milspec", icon: "🧦", label: "Шкарпетка Ельфа" },
+                    { amount: 105, weight: 15, rarity: "restricted", icon: "🔔", label: "Дзвіночок" },
                     { amount: 160, weight: 8.5, rarity: "classified", icon: "🕯️", label: "Свічка" },
-                    { amount: 250, weight: 2.8, rarity: "covert",     icon: "🦌", label: "Олень Санти" },
-                    { amount: 335, weight: 0.7, rarity: "gold",       icon: "🎄", label: "Золота Ялинка" }
+                    { amount: 250, weight: 2.8, rarity: "covert", icon: "🦌", label: "Олень Санти" },
+                    { amount: 335, weight: 0.7, rarity: "gold", icon: "🎄", label: "Золота Ялинка" }
                 ]
             }
         ];
@@ -1175,22 +1501,21 @@
         const MINES_MAX_BET = 200;
         const MINES_MAX_PAYOUT_MULT = 10;
         const MINES_CONFIG = {
-            3:  { size: 9,  cols: 3 },
-            5:  { size: 16, cols: 4 },
+            3: { size: 9, cols: 3 },
+            5: { size: 16, cols: 4 },
             10: { size: 25, cols: 5 },
             15: { size: 36, cols: 6 }
         };
 
         const STARS_PACKAGES = [
-            { id: "pack_100",  lud: 100,  stars: 10 },
-            { id: "pack_500",  lud: 500,  stars: 50 },
+            { id: "pack_100", lud: 100, stars: 10 },
+            { id: "pack_500", lud: 500, stars: 50 },
             { id: "pack_1200", lud: 1200, stars: 120 }
         ];
-
         const WITHDRAW_OPTIONS = [
-            { lud: 180,  stars: 15 },
-            { lud: 300,  stars: 25 },
-            { lud: 600,  stars: 50 },
+            { lud: 180, stars: 15 },
+            { lud: 300, stars: 25 },
+            { lud: 600, stars: 50 },
             { lud: 1200, stars: 100 }
         ];
 
@@ -1204,17 +1529,18 @@
         let referralsCount = 0;
         let botUsername = "qXXice_bot";
         let lastSyncTs = 0;
-
         let upgBet = 2;
         let upgTarget = 100;
         let upgCurrentAngle = 0;
-
         let minesCountSelected = 5;
         let minesActive = false;
         let minesIsDemo = false;
         let minesOpened = [];
         let minesDemoPositions = [];
         let minesCurrentBet = 20;
+        let blindState = null;
+        let blindAnimating = false;
+        let blindSkipFn = null;
 
         function setBalance(val) {
             balance = val;
@@ -1226,15 +1552,11 @@
             channelTaskCompleted = Boolean(completed);
             const btn = document.getElementById("btn-check-channel-task");
             const status = document.getElementById("channel-task-status");
-            if (channelTaskCompleted) {
-                btn.textContent = "✅ Отримано";
-                btn.disabled = true;
-                status.textContent = "Нагороду +25 LUD зараховано";
-            } else {
-                btn.textContent = "Перевірити";
-                btn.disabled = false;
-                status.textContent = "Підпишіться на @shypuchysh та натисніть «Перевірити»";
-            }
+            btn.textContent = channelTaskCompleted ? "✅ Отримано" : "Перевірити";
+            btn.disabled = channelTaskCompleted;
+            status.textContent = channelTaskCompleted
+                ? "Нагороду +25 LUD зараховано"
+                : "Підпишіться на @shypuchysh та натисніть «Перевірити»";
         }
 
         function setInviteTaskUI(count, completed) {
@@ -1242,30 +1564,23 @@
             inviteTaskCompleted = Boolean(completed);
             const btn = document.getElementById("btn-claim-invite-task");
             const status = document.getElementById("invite-task-status");
-
-            if (inviteTaskCompleted) {
-                btn.textContent = "✅ Отримано";
-                btn.disabled = true;
-                status.textContent = `Запрошено: ${referralsCount} / 5 · Нагороду +25 LUD зараховано`;
-            } else {
-                btn.textContent = referralsCount >= 5 ? "Забрати" : `${referralsCount}/5`;
-                btn.disabled = false;
-                status.textContent = `Запрошено: ${referralsCount} / 5 друзів`;
-            }
+            btn.textContent = inviteTaskCompleted ? "✅ Отримано" : (referralsCount >= 5 ? "Забрати" : `${referralsCount}/5`);
+            btn.disabled = inviteTaskCompleted;
+            status.textContent = inviteTaskCompleted
+                ? `Запрошено: ${referralsCount} / 5 · Нагороду +25 LUD зараховано`
+                : `Запрошено: ${referralsCount} / 5 друзів`;
         }
 
         function shareInviteLink() {
             const refLink = `https://t.me/${botUsername}?start=ref_${tgUser.id}`;
             const shareText = "Грай у qXXice lud та вигравай зірки!";
-
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(refLink).catch(() => {});
             }
-
             if (tg && tg.openTelegramLink) {
                 tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent(shareText)}`);
             } else {
-                showModal("🔗", "Твоє реферальне посилання", `<code style="word-break:break-all;color:#00f2fe;">${refLink}</code>`);
+                showModal("🔗", "Твоє реферальне посилання", `<code style="word-break:break-all;color:var(--neon);">${refLink}</code>`);
             }
         }
 
@@ -1274,22 +1589,17 @@
             const btn = document.getElementById("btn-check-channel-task");
             btn.disabled = true;
             btn.textContent = "...";
-
             try {
                 const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ");
                 const res = await fetch(`${API_BASE}/api/claim_channel_task`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        user_id: tgUser.id,
-                        username: tgUser.username || "",
-                        full_name: fullName || "Гравець"
-                    })
+                    body: JSON.stringify({ user_id: tgUser.id, username: tgUser.username || "", full_name: fullName || "Гравець" })
                 });
                 const data = await res.json();
                 if (!res.ok) {
                     setChannelTaskUI(Boolean(data.completed));
-                    showModal("⚠️", "Підписку не підтверджено", data.error || "Перевірте підписку на @shypuchysh.");
+                    showModal("⚠️", "Підписку не підтверджено", data.error || "Перевірте підписку на канал.");
                     return;
                 }
                 if (typeof data.balance === "number") setBalance(data.balance);
@@ -1306,17 +1616,12 @@
             const btn = document.getElementById("btn-claim-invite-task");
             btn.disabled = true;
             btn.textContent = "...";
-
             try {
                 const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ");
                 const res = await fetch(`${API_BASE}/api/claim_invite_task`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        user_id: tgUser.id,
-                        username: tgUser.username || "",
-                        full_name: fullName || "Гравець"
-                    })
+                    body: JSON.stringify({ user_id: tgUser.id, username: tgUser.username || "", full_name: fullName || "Гравець" })
                 });
                 const data = await res.json();
                 if (!res.ok) {
@@ -1342,11 +1647,7 @@
                 const res = await fetch(`${API_BASE}/api/user`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        user_id: tgUser.id,
-                        username: tgUser.username || "",
-                        full_name: fullName || "Гравець"
-                    })
+                    body: JSON.stringify({ user_id: tgUser.id, username: tgUser.username || "", full_name: fullName || "Гравець" })
                 });
                 const data = await res.json();
                 if (typeof data.balance === "number") setBalance(data.balance);
@@ -1364,7 +1665,7 @@
         document.getElementById("user-avatar").textContent = (tgUser.first_name || "Q")[0].toUpperCase();
 
         function switchTab(tabName, btn) {
-            if (isSpinning || isUpgrading) return;
+            if (isSpinning || isUpgrading || blindAnimating) return;
             document.querySelectorAll(".tab-section").forEach(el => el.classList.remove("active"));
             document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
             document.getElementById("tab-" + tabName).classList.add("active");
@@ -1374,7 +1675,7 @@
         }
 
         function openGamesView(viewId) {
-            if (isSpinning || isUpgrading) return;
+            if (isSpinning || isUpgrading || blindAnimating) return;
             document.querySelectorAll("#tab-games .subview").forEach(el => el.classList.remove("active"));
             document.getElementById("view-" + viewId).classList.add("active");
         }
@@ -1382,15 +1683,11 @@
         function renderGamesCatalog() {
             const grid = document.getElementById("games-grid");
             grid.innerHTML = "";
-            GAMES_LIST.forEach(game => {
+            GAMES_LIST.forEach(g => {
                 const card = document.createElement("div");
                 card.className = "select-card";
-                card.innerHTML = `
-                    <div class="big-ico">${game.icon}</div>
-                    <div class="title">${game.title}</div>
-                    <div class="sub">${game.subtitle}</div>
-                `;
-                card.onclick = game.onOpen;
+                card.innerHTML = `<div class="big-ico">${g.icon}</div><div class="title">${g.title}</div><div class="sub">${g.subtitle}</div>`;
+                card.onclick = g.onOpen;
                 grid.appendChild(card);
             });
         }
@@ -1406,7 +1703,7 @@
                     ${c.badge ? `<div class="winter-badge">${c.badge}</div>` : ""}
                     <div class="big-ico">${c.icon}</div>
                     <div class="title">${c.name}</div>
-                    <div class="sub">${c.subtitle || "Відкривай та вибивай дроп"}</div>
+                    <div class="sub">${c.subtitle || ""}</div>
                     <div class="price-tag">💎 ${c.price} LUD</div>
                 `;
                 card.onclick = () => selectCase(c.id);
@@ -1418,7 +1715,6 @@
             const room = document.querySelector("#view-case-open .case-room");
             if (!room) return;
             room.classList.toggle("winter-room", isWinter);
-
             let layer = room.querySelector(".winter-snow-layer");
             if (!isWinter) {
                 if (layer) layer.remove();
@@ -1469,24 +1765,20 @@
         }
 
         function rollWeightedItem(items) {
-            const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+            const totalWeight = items.reduce((s, i) => s + i.weight, 0);
             let rnd = Math.random() * totalWeight;
-            for (const item of items) {
-                if (rnd < item.weight) return item;
-                rnd -= item.weight;
+            for (const it of items) {
+                if (rnd < it.weight) return it;
+                rnd -= it.weight;
             }
             return items[0];
         }
 
         function createRouletteCard(item) {
-            const div = document.createElement("div");
-            div.className = `roulette-item rarity-${item.rarity}`;
-            div.innerHTML = `
-                <div style="font-size:18px;line-height:1.1;">${item.icon}</div>
-                <div class="val">${item.amount}</div>
-                <div class="item-name">${item.label}</div>
-            `;
-            return div;
+            const d = document.createElement("div");
+            d.className = `roulette-item rarity-${item.rarity}`;
+            d.innerHTML = `<div style="font-size:18px;line-height:1.1;">${item.icon}</div><div class="val">${item.amount}</div><div class="item-name">${item.label}</div>`;
+            return d;
         }
 
         function buildRouletteTracks() {
@@ -1517,13 +1809,12 @@
                 );
                 return;
             }
-
             isSpinning = true;
             setControlsDisabled(true);
 
             const wonItems = [];
             for (let row = 0; row < spinCount; row++) wonItems.push(rollWeightedItem(currentCase.items));
-            let totalWin = wonItems.reduce((sum, it) => sum + it.amount, 0);
+            let totalWin = wonItems.reduce((s, it) => s + it.amount, 0);
             let serverNewBalance = balance;
 
             const spinPromise = isDemo
@@ -1531,19 +1822,19 @@
                 : fetch(`${API_BASE}/api/spin`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        user_id: tgUser.id,
-                        case_id: currentCase.id,
-                        count: spinCount
-                    })
-                }).then(async (res) => ({ ok: res.ok, data: await res.json() }))
-                  .catch(() => ({ ok: false, data: { error: "Не вдалося зв'язатися із сервером." } }));
+                    body: JSON.stringify({ user_id: tgUser.id, case_id: currentCase.id, count: spinCount })
+                })
+                    .then(async res => ({ ok: res.ok, data: await res.json() }))
+                    .catch(() => ({ ok: false, data: { error: "Не вдалося зв'язатися із сервером." } }));
 
-            if (!isDemo) {
-                setBalance(Math.max(0, balance - totalCost));
-            }
+            if (!isDemo) setBalance(Math.max(0, balance - totalCost));
 
-            const totalCards = 44, winIndex = 37, cardWidth = 84, gap = 8, step = cardWidth + gap;
+            const totalCards = 44;
+            const winIndex = 37;
+            const cardWidth = 84;
+            const gap = 8;
+            const step = cardWidth + gap;
+
             for (let row = 0; row < spinCount; row++) {
                 const track = document.getElementById(`track-${row}`);
                 const wrapper = track.parentElement;
@@ -1551,7 +1842,9 @@
                 track.style.transition = "none";
                 track.style.transform = "translateX(0px)";
                 track.innerHTML = "";
-                for (let i = 0; i < totalCards; i++) track.appendChild(createRouletteCard(i === winIndex ? wonItem : rollWeightedItem(currentCase.items)));
+                for (let i = 0; i < totalCards; i++) {
+                    track.appendChild(createRouletteCard(i === winIndex ? wonItem : rollWeightedItem(currentCase.items)));
+                }
                 const targetX = (winIndex * step) + (cardWidth / 2) - (wrapper.clientWidth / 2) + ((Math.random() - 0.5) * 42);
                 track.offsetHeight;
                 track.style.transition = `transform ${4.3 + row * 0.18}s cubic-bezier(0.12, 0.85, 0.18, 1)`;
@@ -1575,18 +1868,17 @@
                 if (!isDemo) setBalance(serverNewBalance);
                 isSpinning = false;
                 setControlsDisabled(false);
-                const dropsListHtml = wonItems.map(it => `<span style="display:inline-block;margin:3px;padding:4px 8px;border-radius:8px;background:#10131e;">${it.icon} <b>${it.label}</b> (${it.amount} LUD)</span>`).join("");
+                const dropsListHtml = wonItems
+                    .map(it => `<span style="display:inline-block;margin:3px;padding:4px 8px;border-radius:8px;background:#07080c;">${it.icon} <b>${it.label}</b> (${it.amount} LUD)</span>`)
+                    .join("");
                 showModal("🎉", isDemo ? `Демо: ${totalWin} LUD` : `Нараховано: ${totalWin} LUD!`, `<div style="margin-bottom:8px;">${dropsListHtml}</div>`);
             }, (4.3 + (spinCount - 1) * 0.18) * 1000 + 200);
         }
 
-        // === ЛОГІКА АПГРЕЙДЕРА ===
         function calcUpgChance(bet, target) {
             if (!bet || !target || target <= bet) return 0;
             const mult = target / bet;
-            const raw = mult <= 2
-                ? 50 * UPG_EDGE
-                : (50 * Math.pow(2 / mult, 0.996)) * UPG_EDGE;
+            const raw = mult <= 2 ? 50 * UPG_EDGE : (50 * Math.pow(2 / mult, 0.996)) * UPG_EDGE;
             return Math.min(UPG_MAX_CHANCE, Math.max(UPG_MIN_CHANCE, Number(raw.toFixed(1))));
         }
 
@@ -1595,10 +1887,9 @@
         }
 
         function updateUpgRingVisual(chance) {
-            const clamped = Math.max(0, Math.min(100, chance));
             const ringEl = document.getElementById("upg-ring-fill");
             ringEl.style.strokeDasharray = `${UPG_RING_CIRCUMFERENCE} ${UPG_RING_CIRCUMFERENCE}`;
-            ringEl.style.strokeDashoffset = UPG_RING_CIRCUMFERENCE * (1 - clamped / 100);
+            ringEl.style.strokeDashoffset = UPG_RING_CIRCUMFERENCE * (1 - Math.max(0, Math.min(100, chance)) / 100);
         }
 
         function formatChanceUk(val) {
@@ -1609,30 +1900,18 @@
             const betInput = document.getElementById("upg-bet-input");
             const targetInput = document.getElementById("upg-target-input");
             if (!betInput || !targetInput) return;
-
             upgBet = Math.max(0, Math.floor(Number(betInput.value) || 0));
             const safeBet = Math.max(1, upgBet);
             const maxTarget = getUpgMaxTarget(safeBet);
             upgTarget = Math.max(safeBet + 1, Math.floor(Number(targetInput.value) || (safeBet * 2)));
-
             const mult = upgTarget / safeBet;
             const chance = calcUpgChance(safeBet, upgTarget);
             const overMax = upgTarget > maxTarget;
-
             updateUpgRingVisual((upgBet < UPG_MIN_BET || overMax) ? 0 : chance);
-
             document.getElementById("upg-chance-big").textContent = overMax ? `< ${formatChanceUk(UPG_MIN_CHANCE)}` : formatChanceUk(chance);
             document.getElementById("upg-center-payout").textContent = `${upgTarget} LUD`;
             document.getElementById("upg-center-mult").textContent = `×${mult.toFixed(2)}`;
             document.getElementById("upg-target-sub").textContent = `Макс. ${maxTarget} LUD`;
-
-            if (overMax) {
-                document.getElementById("upg-rule-hint").innerHTML =
-                    `Макс. ціль для ставки <b>${upgBet} LUD</b> — <b>${maxTarget} LUD</b> (×50, мін. шанс <b>0.5%</b>).`;
-            } else {
-                document.getElementById("upg-rule-hint").innerHTML =
-                    `Мін. ставка — <b>1 LUD</b>, макс. ціль — <b>ставка × 50</b> (на ×2 шанс ~<b>48%</b>, на ×50 — <b>0.5%</b>).`;
-            }
         }
 
         function onUpgBetOrTargetChange(source) {
@@ -1642,15 +1921,11 @@
             const b = Math.max(0, Math.floor(Number(betInput.value) || 0));
             const safeB = Math.max(1, b);
             let t = Math.floor(Number(targetInput.value) || 0);
-
             if (source === "bet" && t <= safeB) {
                 t = safeB * 2;
                 targetInput.value = t;
             }
-            if (source === "target" && t <= safeB) {
-                t = safeB + 1;
-            }
-
+            if (source === "target" && t <= safeB) t = safeB + 1;
             upgBet = b;
             upgTarget = Math.max(safeB + 1, t);
             document.querySelectorAll("#upg-mult-chips .rubup-chip").forEach(c => c.classList.remove("active"));
@@ -1662,52 +1937,40 @@
             const safeBet = Math.max(UPG_MIN_BET, Math.floor(Number(document.getElementById("upg-bet-input").value) || UPG_MIN_BET));
             upgBet = safeBet;
             upgTarget = Math.min(getUpgMaxTarget(safeBet), Math.max(safeBet + 1, Math.round(safeBet * mult)));
-
             document.getElementById("upg-bet-input").value = upgBet;
             document.getElementById("upg-target-input").value = upgTarget;
-
             document.querySelectorAll("#upg-mult-chips .rubup-chip").forEach(c => c.classList.remove("active"));
             if (btn) btn.classList.add("active");
             syncUpgradeUI();
         }
 
-        function setUpgradeControlsDisabled(disabled) {
-            document.getElementById("btn-upg-real").disabled = disabled;
-            document.getElementById("btn-upg-demo").disabled = disabled;
-            document.getElementById("btn-back-upgrade").disabled = disabled;
-            document.getElementById("upg-bet-input").disabled = disabled;
-            document.getElementById("upg-target-input").disabled = disabled;
-            document.querySelectorAll("#upg-mult-chips .rubup-chip").forEach(b => b.disabled = disabled);
+        function setUpgradeControlsDisabled(d) {
+            ["btn-upg-real", "btn-upg-demo", "btn-back-upgrade", "upg-bet-input", "upg-target-input"].forEach(id => {
+                document.getElementById(id).disabled = d;
+            });
+            document.querySelectorAll("#upg-mult-chips .rubup-chip").forEach(b => { b.disabled = d; });
         }
 
         async function runUpgrade(isDemo) {
             if (isUpgrading) return;
             syncUpgradeUI();
-
             if (upgBet < UPG_MIN_BET || upgTarget <= upgBet) {
-                showModal("⚠️", "Перевірте умови", "Ставка має бути від <b>1 LUD</b>, а ціль — більшою за ставку.");
+                showModal("⚠️", "Перевірте умови", "Ставка від <b>1 LUD</b>, ціль більша за ставку.");
                 return;
             }
             const maxTarget = getUpgMaxTarget(upgBet);
             if (upgTarget > maxTarget) {
-                showModal("⚠️", "Завелика ціль", `Максимум для ставки <b>${upgBet} LUD</b> — <b>${maxTarget} LUD</b> (×50, мін. шанс — <b>0.5%</b>).`);
+                showModal("⚠️", "Завелика ціль", `Максимум — <b>${maxTarget} LUD</b>.`);
                 return;
             }
             if (!isDemo && balance < upgBet) {
-                showModal(
-                    "⚠️",
-                    "Недостатньо LUD",
-                    `Для апгрейду потрібно <b>${upgBet} LUD</b>, а у вас <b>${balance} LUD</b>.`,
-                    `<button class="btn-primary" onclick="openStarsShop()" style="margin-bottom:8px;">⭐ Купити LUD</button><button class="btn-demo" onclick="closeModal()">Закрити</button>`
-                );
+                showModal("⚠️", "Недостатньо LUD", `Потрібно <b>${upgBet} LUD</b>.`);
                 return;
             }
-
             isUpgrading = true;
             setUpgradeControlsDisabled(true);
 
             const chance = calcUpgChance(upgBet, upgTarget);
-            let won = false;
             let roll = Number((Math.random() * 100).toFixed(2));
             let serverNewBalance = balance;
             let payout = upgTarget;
@@ -1718,12 +1981,11 @@
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ user_id: tgUser.id, bet: upgBet, target: upgTarget })
-                }).then(async (res) => ({ ok: res.ok, data: await res.json() }))
-                  .catch(() => ({ ok: false, data: { error: "Не вдалося зв'язатися із сервером." } }));
+                })
+                    .then(async res => ({ ok: res.ok, data: await res.json() }))
+                    .catch(() => ({ ok: false, data: { error: "Помилка мережі." } }));
 
-            if (!isDemo) {
-                setBalance(Math.max(0, balance - upgBet));
-            }
+            if (!isDemo) setBalance(Math.max(0, balance - upgBet));
 
             const previewWon = roll < chance;
             const winAngleMax = Math.max(1.2, (chance / 100) * 360 - 1.0);
@@ -1735,7 +1997,6 @@
             const orbit = document.getElementById("upg-arrow-orbit");
             const currentMod = ((upgCurrentAngle % 360) + 360) % 360;
             const nextAngle = upgCurrentAngle + (4 * 360) + (((stopDeg - currentMod) + 360) % 360);
-
             orbit.style.transition = "transform 2.6s cubic-bezier(0.12, 0.86, 0.18, 1)";
             orbit.style.transform = `rotate(${nextAngle}deg)`;
             upgCurrentAngle = nextAngle;
@@ -1745,11 +2006,11 @@
                 isUpgrading = false;
                 setUpgradeControlsDisabled(false);
                 await syncUserBalance(true);
-                showModal("⚠️", "Помилка", result.data.error || "Не вдалося виконати апгрейд.");
+                showModal("⚠️", "Помилка", result.data.error || "Помилка апгрейду.");
                 return;
             }
 
-            won = Boolean(result.data.won);
+            const won = Boolean(result.data.won);
             if (typeof result.data.roll === "number") roll = result.data.roll;
             if (typeof result.data.payout === "number") payout = result.data.payout;
             if (!isDemo) serverNewBalance = result.data.balance;
@@ -1758,59 +2019,51 @@
                 if (!isDemo) setBalance(serverNewBalance);
                 isUpgrading = false;
                 setUpgradeControlsDisabled(false);
-
-                if (won) {
-                    showModal("🔥", isDemo ? `Демо-заліт! +${payout} LUD` : `Заліт! +${payout} LUD!`, `Шанс був <b>${formatChanceUk(chance)}</b>. Стрілка зайшла в зону перемоги!`);
-                } else {
-                    showModal("💥", isDemo ? "Демо-проліт" : "Не пощастило", `Шанс був <b>${formatChanceUk(chance)}</b>. Спробуйте ще раз!`);
-                }
+                showModal(
+                    won ? "🔥" : "💥",
+                    won ? (isDemo ? `Демо-заліт! +${payout} LUD` : `Заліт! +${payout} LUD!`) : (isDemo ? "Демо-проліт" : "Не пощастило"),
+                    `Шанс був <b>${formatChanceUk(chance)}</b>.`
+                );
             }, 2750);
         }
 
         function openUpgradeInfoModal() {
-            showModal("🎡", "Правила Апгрейдера", `• Ставка: від <b>1 LUD</b>.<br>• Макс. множник: <b>×50</b> (шанс <b>0.5%</b>).<br>• На ×2 шанс ~<b>48%</b>, кільце показує шанс зі 100%.`);
+            showModal("🎡", "Правила Апгрейдера", `• Ставка від <b>1 LUD</b>, макс. ціль — <b>ставка × 50</b> (шанс від <b>0.5%</b> до <b>85%</b>).`);
         }
 
         function openFutureSkinModal() {
-            showModal("🎒", "Скіни (скоро)", `Зараз гра йде на <b>LUD</b>, а згодом тут можна буде обирати скіни прямо з інвентарю.`);
+            showModal("🎒", "Скіни (скоро)", `Скоро тут з'явиться вибір скінів для апгрейду.`);
         }
 
-        // === ЛОГІКА МІН (MINES) ===
         function validateMinesBet(bet) {
-            if (!Number.isFinite(bet) || bet < MINES_MIN_BET) {
-                showModal("⚠️", "Замала ставка", `Мінімальна ставка — <b>${MINES_MIN_BET} LUD</b>.`);
-                return false;
-            }
-            if (bet > MINES_MAX_BET) {
-                showModal("⚠️", "Завелика ставка", `Максимальна ставка — <b>${MINES_MAX_BET} LUD</b>.`);
+            if (!Number.isFinite(bet) || bet < MINES_MIN_BET || bet > MINES_MAX_BET) {
+                showModal("⚠️", "Ставка", `Від <b>${MINES_MIN_BET}</b> до <b>${MINES_MAX_BET} LUD</b>.`);
                 return false;
             }
             return true;
         }
 
-        function calcMinesMultClient(minesCount, safeOpened) {
-            const cfg = MINES_CONFIG[minesCount] || MINES_CONFIG[10];
-            if (safeOpened <= 0) return 1.0;
-            let prob = 1.0;
-            for (let i = 0; i < safeOpened; i++) {
-                prob *= (cfg.size - minesCount - i) / (cfg.size - i);
-            }
-            return Number(((1.0 / prob) * MINES_EDGE).toFixed(2));
+        function calcMinesMultClient(m, o) {
+            const cfg = MINES_CONFIG[m] || MINES_CONFIG[10];
+            if (o <= 0) return 1.0;
+            let p = 1.0;
+            for (let i = 0; i < o; i++) p *= (cfg.size - m - i) / (cfg.size - i);
+            return Number(((1.0 / p) * MINES_EDGE).toFixed(2));
         }
 
         function calcMinesPayoutClient(bet, mult) {
             return Math.min(Math.floor(bet * mult), bet * MINES_MAX_PAYOUT_MULT);
         }
 
-        function setMinesCount(count, btn) {
+        function setMinesCount(c, btn) {
             if (minesActive) return;
-            minesCountSelected = count;
+            minesCountSelected = c;
             document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => b.classList.remove("active"));
             if (btn) btn.classList.add("active");
             renderMinesGrid();
         }
 
-        function renderMinesGrid(revealedMines = [], boomCell = -1) {
+        function renderMinesGrid(revealed = [], boom = -1) {
             const cfg = MINES_CONFIG[minesCountSelected] || MINES_CONFIG[10];
             const grid = document.getElementById("mines-grid");
             grid.style.gridTemplateColumns = `repeat(${cfg.cols}, 1fr)`;
@@ -1822,16 +2075,15 @@
                     btn.classList.add("safe");
                     btn.textContent = "💎";
                     btn.disabled = true;
-                } else if (i === boomCell) {
+                } else if (i === boom) {
                     btn.classList.add("boom");
                     btn.textContent = "💥";
                     btn.disabled = true;
-                } else if (revealedMines.includes(i)) {
+                } else if (revealed.includes(i)) {
                     btn.classList.add("reveal-mine");
                     btn.textContent = "💣";
                     btn.disabled = true;
                 } else {
-                    btn.textContent = "";
                     btn.disabled = !minesActive;
                     btn.onclick = () => openMineCell(i);
                 }
@@ -1839,28 +2091,22 @@
             }
         }
 
-        function updateMinesUI(mult = 1.0, potentialWin = 0) {
+        function updateMinesUI(mult = 1.0, pot = 0) {
             document.getElementById("mines-mult").textContent = `×${mult.toFixed(2)}`;
-            document.getElementById("mines-potential").textContent = `${potentialWin} LUD`;
+            document.getElementById("mines-potential").textContent = `${pot} LUD`;
             const actionBtn = document.getElementById("btn-mines-action");
             const demoBtn = document.getElementById("btn-mines-demo");
             const betInput = document.getElementById("mines-bet-input");
-
             if (minesActive) {
                 betInput.disabled = true;
                 demoBtn.disabled = true;
-                document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => b.disabled = true);
-                if (minesOpened.length > 0) {
-                    actionBtn.textContent = `💰 Забрати ${potentialWin} LUD (×${mult.toFixed(2)})`;
-                    actionBtn.disabled = false;
-                } else {
-                    actionBtn.textContent = "Оберіть клітинку...";
-                    actionBtn.disabled = true;
-                }
+                document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => { b.disabled = true; });
+                actionBtn.textContent = minesOpened.length > 0 ? `💰 Забрати ${pot} LUD (×${mult.toFixed(2)})` : "Оберіть клітинку...";
+                actionBtn.disabled = minesOpened.length === 0;
             } else {
                 betInput.disabled = false;
                 demoBtn.disabled = false;
-                document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => b.disabled = false);
+                document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => { b.disabled = false; });
                 actionBtn.textContent = "🎮 Почати гру";
                 actionBtn.disabled = false;
             }
@@ -1880,10 +2126,6 @@
                     minesCurrentBet = data.bet;
                     minesCountSelected = data.mines_count;
                     minesOpened = data.opened || [];
-                    document.getElementById("mines-bet-input").value = minesCurrentBet;
-                    document.querySelectorAll("#mines-count-chips .rubup-chip").forEach(b => {
-                        b.classList.toggle("active", Number(b.textContent.trim()) === minesCountSelected);
-                    });
                     renderMinesGrid();
                     updateMinesUI(data.multiplier, data.potential_win);
                 } else {
@@ -1898,56 +2140,40 @@
         }
 
         async function handleMinesAction() {
-            if (!minesActive) {
-                await startMinesReal();
-            } else {
-                await cashoutMines();
-            }
+            if (!minesActive) await startMinesReal();
+            else await cashoutMines();
         }
 
         async function startMinesReal() {
             const bet = Math.floor(Number(document.getElementById("mines-bet-input").value) || 0);
             if (!validateMinesBet(bet)) return;
-
             if (balance < bet) {
-                showModal("⚠️", "Недостатньо LUD", `Для гри потрібно <b>${bet} LUD</b>, а у вас <b>${balance} LUD</b>.`);
+                showModal("⚠️", "Недостатньо LUD", `Потрібно <b>${bet} LUD</b>.`);
                 return;
             }
-
-            const actionBtn = document.getElementById("btn-mines-action");
-            actionBtn.disabled = true;
-            actionBtn.textContent = "⏳ Запуск...";
-
-            try {
-                const res = await fetch(`${API_BASE}/api/mines/start`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ user_id: tgUser.id, bet, mines_count: minesCountSelected })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    updateMinesUI(1.0, 0);
-                    showModal("⚠️", "Помилка", data.error || "Не вдалося почати гру.");
-                    return;
-                }
-                setBalance(data.balance);
-                minesIsDemo = false;
-                minesActive = true;
-                minesCurrentBet = bet;
-                minesOpened = [];
-                renderMinesGrid();
-                updateMinesUI(1.0, calcMinesPayoutClient(bet, 1.0));
-            } catch (e) {
-                updateMinesUI(1.0, 0);
-                showModal("⚠️", "Помилка мережі", "Не вдалося зв'язатися із сервером.");
+            const res = await fetch(`${API_BASE}/api/mines/start`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: tgUser.id, bet, mines_count: minesCountSelected })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showModal("⚠️", "Помилка", data.error || "Помилка старту гри.");
+                return;
             }
+            setBalance(data.balance);
+            minesIsDemo = false;
+            minesActive = true;
+            minesCurrentBet = bet;
+            minesOpened = [];
+            renderMinesGrid();
+            updateMinesUI(1.0, calcMinesPayoutClient(bet, 1.0));
         }
 
         function startMinesDemo() {
             if (minesActive) return;
             const bet = Math.floor(Number(document.getElementById("mines-bet-input").value) || 0);
             if (!validateMinesBet(bet)) return;
-
             const cfg = MINES_CONFIG[minesCountSelected] || MINES_CONFIG[10];
             minesCurrentBet = bet;
             minesIsDemo = true;
@@ -1956,72 +2182,59 @@
             const pool = Array.from({ length: cfg.size }, (_, i) => i);
             minesDemoPositions = [];
             while (minesDemoPositions.length < minesCountSelected) {
-                const idx = Math.floor(Math.random() * pool.length);
-                minesDemoPositions.push(pool.splice(idx, 1)[0]);
+                minesDemoPositions.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
             }
             renderMinesGrid();
-            updateMinesUI(1.0, calcMinesPayoutClient(minesCurrentBet, 1.0));
+            updateMinesUI(1.0, calcMinesPayoutClient(bet, 1.0));
         }
 
         async function openMineCell(cell) {
             if (!minesActive || minesOpened.includes(cell)) return;
-
             if (minesIsDemo) {
                 if (minesDemoPositions.includes(cell)) {
                     minesActive = false;
                     renderMinesGrid(minesDemoPositions, cell);
                     updateMinesUI(0, 0);
-                    showModal("💥", "Демо: Міна!", "Тут була бомба. Спробуйте ще раз!");
+                    showModal("💥", "Демо: Міна!", "Спробуйте ще раз!");
                     return;
                 }
                 minesOpened.push(cell);
                 const mult = calcMinesMultClient(minesCountSelected, minesOpened.length);
-                const pot = calcMinesPayoutClient(minesCurrentBet, mult);
                 renderMinesGrid();
-                updateMinesUI(mult, pot);
+                updateMinesUI(mult, calcMinesPayoutClient(minesCurrentBet, mult));
                 return;
             }
-
-            const cells = document.querySelectorAll("#mines-grid .mine-cell");
-            const clickedBtn = cells[cell];
-            if (clickedBtn) {
-                clickedBtn.disabled = true;
-                clickedBtn.textContent = "⏳";
+            const btn = document.querySelectorAll("#mines-grid .mine-cell")[cell];
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "⏳";
             }
-
-            try {
-                const res = await fetch(`${API_BASE}/api/mines/open`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ user_id: tgUser.id, cell })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    renderMinesGrid();
-                    showModal("⚠️", "Помилка", data.error || "Помилка ходу.");
-                    return;
-                }
-
-                if (data.hit_mine) {
-                    minesActive = false;
-                    renderMinesGrid(data.mines, cell);
-                    updateMinesUI(0, 0);
-                    showModal("💥", "Бабах!", "Ви натрапили на міну. Ставку списано.");
-                } else if (data.status === "won_all") {
-                    minesActive = false;
-                    minesOpened = data.opened;
-                    setBalance(data.balance);
-                    renderMinesGrid(data.mines);
-                    updateMinesUI(data.multiplier, data.payout);
-                    showModal("🏆", `Джекпот! +${data.payout} LUD`, `Ви відкрили всі безпечні клітинки (×${data.multiplier})!`);
-                } else {
-                    minesOpened = data.opened;
-                    renderMinesGrid();
-                    updateMinesUI(data.multiplier, data.potential_win);
-                }
-            } catch (e) {
+            const res = await fetch(`${API_BASE}/api/mines/open`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: tgUser.id, cell })
+            });
+            const data = await res.json();
+            if (!res.ok) {
                 renderMinesGrid();
-                showModal("⚠️", "Помилка мережі", "Не вдалося відкрити клітинку.");
+                return;
+            }
+            if (data.hit_mine) {
+                minesActive = false;
+                renderMinesGrid(data.mines, cell);
+                updateMinesUI(0, 0);
+                showModal("💥", "Бабах!", "Ставку списано.");
+            } else if (data.status === "won_all") {
+                minesActive = false;
+                minesOpened = data.opened;
+                setBalance(data.balance);
+                renderMinesGrid(data.mines);
+                updateMinesUI(data.multiplier, data.payout);
+                showModal("🏆", `Джекпот! +${data.payout} LUD`, "");
+            } else {
+                minesOpened = data.opened;
+                renderMinesGrid();
+                updateMinesUI(data.multiplier, data.potential_win);
             }
         }
 
@@ -2033,108 +2246,309 @@
                 minesActive = false;
                 renderMinesGrid(minesDemoPositions);
                 updateMinesUI(mult, payout);
-                showModal("💰", `Демо-виграш: ${payout} LUD`, `Ви забрали на множнику <b>×${mult.toFixed(2)}</b>.`);
+                showModal("💰", `Демо: ${payout} LUD`, "");
                 return;
             }
-
-            const actionBtn = document.getElementById("btn-mines-action");
-            actionBtn.disabled = true;
-            actionBtn.textContent = "⏳ Забираємо...";
-
-            try {
-                const res = await fetch(`${API_BASE}/api/mines/cashout`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ user_id: tgUser.id })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    updateMinesUI(calcMinesMultClient(minesCountSelected, minesOpened.length), calcMinesPayoutClient(minesCurrentBet, calcMinesMultClient(minesCountSelected, minesOpened.length)));
-                    showModal("⚠️", "Помилка", data.error || "Не вдалося забрати виграш.");
-                    return;
-                }
-                minesActive = false;
-                setBalance(data.balance);
-                renderMinesGrid(data.mines);
-                updateMinesUI(data.multiplier, data.payout);
-                showModal("💰", `Забрали +${data.payout} LUD!`, `Множник: <b>×${data.multiplier.toFixed(2)}</b>.`);
-            } catch (e) {
-                showModal("⚠️", "Помилка мережі", "Не вдалося забрати виграш.");
-            }
+            const res = await fetch(`${API_BASE}/api/mines/cashout`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: tgUser.id })
+            });
+            const data = await res.json();
+            if (!res.ok) return;
+            minesActive = false;
+            setBalance(data.balance);
+            renderMinesGrid(data.mines);
+            updateMinesUI(data.multiplier, data.payout);
+            showModal("💰", `Забрали +${data.payout} LUD!`, "");
         }
 
         function openMinesInfoModal() {
-            showModal("💣", "Правила Мін", "• Поле залежить від мін: 3→3×3, 5→4×4, 10→5×5, 15→6×6.<br>• Ставка: від <b>20</b> до <b>200 LUD</b>.<br>• Макс. виплата за раунд: <b>ставка × 10</b>.<br>• Позиції мін шифруються на сервері.");
+            showModal("💣", "Правила Мін", "• Ставка 20–200 LUD, макс. виплата ×10.");
         }
 
-        function setControlsDisabled(disabled) {
-            document.getElementById("btn-spin-real").disabled = disabled;
-            document.getElementById("btn-spin-demo").disabled = disabled;
-            document.getElementById("btn-back-cases").disabled = disabled;
-            document.querySelectorAll(".multi-btn").forEach(b => b.disabled = disabled);
+        // === СЛІПИЙ ТОРГ (РЕАЛЬНИЙ + ДЕМО, ПОКРОКОВИЙ ПЕРЕВОРОТ ~3 СЕК + ПРОПУСК) ===
+        function generateBlindPackLocal(bet) {
+            const pool = [
+                { icon: "💨", label: "Пусто", mult: 0.0, w: 22 },
+                { icon: "🧊", label: "Крижинка", mult: 0.14, w: 36 },
+                { icon: "🧦", label: "Шкарпетка", mult: 0.28, w: 22 },
+                { icon: "🔔", label: "Дзвіночок", mult: 0.55, w: 11 },
+                { icon: "🕯️", label: "Свічка", mult: 1.05, w: 6 },
+                { icon: "🎄", label: "Ялинка", mult: 2.40, w: 3 }
+            ];
+            const totalW = pool.reduce((s, x) => s + x.w, 0);
+            const cards = [];
+            for (let i = 0; i < 3; i++) {
+                let r = Math.random() * totalW;
+                let picked = pool[0];
+                for (const item of pool) {
+                    if (r <= item.w) {
+                        picked = item;
+                        break;
+                    }
+                    r -= item.w;
+                }
+                const amt = picked.mult === 0 ? 0 : Math.max(1, Math.round(bet * picked.mult * (0.8 + Math.random() * 0.32)));
+                cards.push({ icon: picked.icon, label: picked.label, amount: amt });
+            }
+            const totalCards = cards.reduce((s, c) => s + c.amount, 0);
+            const offer = Math.max(5, Math.min(Math.round(bet * 1.05), Math.round(Math.min(totalCards * 0.9 + 5, bet * 0.8 * (0.75 + Math.random() * 0.4)))));
+            const maxAmt = Math.max(...cards.map(c => c.amount));
+            const hint = maxAmt >= bet * 1.8
+                ? "🔥 У паку є рідкісний дроп"
+                : totalCards < bet * 0.7
+                    ? "🧊 Пак виглядає слабко"
+                    : offer < bet * 0.8
+                        ? "💼 Банк тисне низьким оффером"
+                        : "❄️ Сліпий сигнал: ризик високий";
+            return { bet, cards, offer, hint };
+        }
+
+        function renderBlindCards(cards = null) {
+            const box = document.getElementById("blind-cards");
+            box.innerHTML = "";
+            const bet = Math.max(1, Number(document.getElementById("blind-bet-input").value) || 50);
+            for (let i = 0; i < 3; i++) {
+                const c = cards && cards[i];
+                const isEmpty = c && c.amount === 0;
+                const tierClass = isEmpty
+                    ? "empty-card"
+                    : (c ? (c.amount >= bet * 1.8 ? "tier-high" : c.amount >= bet * 0.9 ? "tier-mid" : "") : "");
+                const slot = document.createElement("div");
+                slot.className = "blind-card-slot";
+                slot.id = `blind-slot-${i}`;
+                slot.innerHTML = `
+                    <div class="blind-face back">
+                        <div class="q-ico" style="animation-delay:${i * 0.25}s">❓</div>
+                        <div style="font-size:10px;color:#99f6e4;font-weight:700;margin-top:4px;">ПАК #${i + 1}</div>
+                    </div>
+                    <div class="blind-face front ${tierClass}">
+                        <div class="c-ico">${c ? c.icon : "💎"}</div>
+                        <div class="c-val">${c ? c.amount : 0} LUD</div>
+                        <div class="c-lbl">${c ? c.label : ""}</div>
+                    </div>
+                `;
+                box.appendChild(slot);
+            }
+        }
+
+        function flipBlindCardsSequential(onDone) {
+            blindAnimating = true;
+            const skipBar = document.getElementById("blind-skip-bar");
+            const progressEl = document.getElementById("blind-flip-progress");
+            skipBar.style.display = "flex";
+            let idx = 0;
+            let timer = null;
+
+            const finish = () => {
+                clearTimeout(timer);
+                blindSkipFn = null;
+                skipBar.style.display = "none";
+                for (let k = 0; k < 3; k++) {
+                    const el = document.getElementById(`blind-slot-${k}`);
+                    if (el) {
+                        el.classList.remove("active-flip");
+                        el.classList.add("flipped");
+                    }
+                }
+                blindAnimating = false;
+                onDone();
+            };
+
+            blindSkipFn = finish;
+
+            const step = () => {
+                if (!blindAnimating) return;
+                if (idx >= 3) return finish();
+                progressEl.textContent = `Картка ${idx + 1} з 3 (~3 сек)...`;
+                const el = document.getElementById(`blind-slot-${idx}`);
+                if (el) {
+                    el.classList.add("active-flip");
+                    el.classList.add("flipped");
+                }
+                if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+                idx += 1;
+                timer = setTimeout(step, 3000);
+            };
+
+            step();
+        }
+
+        function skipBlindAnimation() {
+            if (blindSkipFn) blindSkipFn();
+        }
+
+        async function startBlindTrade(isDemo) {
+            if (blindAnimating) return;
+            const bet = Math.floor(Number(document.getElementById("blind-bet-input").value) || 0);
+            if (bet < 25 || bet > 300) {
+                showModal("⚠️", "Ставка", "Оберіть ставку від <b>25</b> до <b>300 LUD</b>.");
+                return;
+            }
+            if (!isDemo && balance < bet) {
+                showModal("⚠️", "Недостатньо LUD", `Потрібно <b>${bet} LUD</b>.`);
+                return;
+            }
+            document.getElementById("btn-blind-start-real").disabled = true;
+            document.getElementById("btn-blind-start-demo").disabled = true;
+            try {
+                if (isDemo) {
+                    blindState = { isDemo: true, ...generateBlindPackLocal(bet) };
+                } else {
+                    const res = await fetch(`${API_BASE}/api/blind/start`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ user_id: tgUser.id, bet })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        showModal("⚠️", "Помилка", data.error || "Помилка старту торгу.");
+                        return;
+                    }
+                    setBalance(data.balance);
+                    blindState = { isDemo: false, bet, cards: null, offer: data.offer, hint: data.hint };
+                }
+                if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("medium");
+                renderBlindCards(null);
+                document.getElementById("blind-hint").textContent = `${isDemo ? "🎮 Демо · " : ""}${blindState.hint}`;
+                document.getElementById("blind-offer-val").textContent = `${blindState.offer} LUD`;
+                document.getElementById("blind-offer-banner").style.display = "flex";
+                document.getElementById("btn-blind-offer").textContent = `💰 Забрати ${blindState.offer}`;
+                document.getElementById("blind-setup").style.display = "none";
+                document.getElementById("blind-actions").style.display = "grid";
+            } catch (e) {
+                showModal("⚠️", "Помилка мережі", "Не вдалося зв'язатися із сервером.");
+            } finally {
+                document.getElementById("btn-blind-start-real").disabled = false;
+                document.getElementById("btn-blind-start-demo").disabled = false;
+            }
+        }
+
+        async function resolveBlindTrade(choice) {
+            if (!blindState || blindAnimating) return;
+            const offerBtn = document.getElementById("btn-blind-offer");
+            const openBtn = document.getElementById("btn-blind-open");
+            offerBtn.disabled = true;
+            openBtn.disabled = true;
+            try {
+                const isDemo = blindState.isDemo;
+                const bet = blindState.bet;
+                let cards, offer, cardsSum, payout, newBalance;
+                if (isDemo) {
+                    cards = blindState.cards;
+                    offer = blindState.offer;
+                    cardsSum = cards.reduce((s, c) => s + c.amount, 0);
+                    payout = choice === "offer" ? offer : cardsSum;
+                } else {
+                    const res = await fetch(`${API_BASE}/api/blind/resolve`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ user_id: tgUser.id, choice })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        showModal("⚠️", "Помилка", data.error || "Помилка завершення.");
+                        return;
+                    }
+                    ({ cards, offer, cards_sum: cardsSum, payout, balance: newBalance } = data);
+                }
+                renderBlindCards(cards);
+                blindState = null;
+                document.getElementById("blind-actions").style.display = "none";
+                flipBlindCardsSequential(() => {
+                    if (!isDemo && typeof newBalance === "number") setBalance(newBalance);
+                    document.getElementById("blind-offer-banner").style.display = "none";
+                    document.getElementById("blind-setup").style.display = "block";
+                    document.getElementById("blind-hint").textContent = `${isDemo ? "Демо · " : ""}Сума карток: ${cardsSum} LUD · Оффер був: ${offer} LUD`;
+                    if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(payout >= bet ? "success" : "warning");
+                    showModal(
+                        choice === "offer" ? "💼" : "🃏",
+                        isDemo ? `Демо-виплата: ${payout} LUD` : `Виплата: +${payout} LUD`,
+                        choice === "offer"
+                            ? `Оффер: <b>${offer} LUD</b> (у картках: <b>${cardsSum} LUD</b>).`
+                            : `Картки: <b>${cardsSum} LUD</b> (оффер був: <b>${offer} LUD</b>).`
+                    );
+                });
+            } catch (e) {
+                showModal("⚠️", "Помилка мережі", "Не вдалося завершити торг.");
+            } finally {
+                offerBtn.disabled = false;
+                openBtn.disabled = false;
+            }
+        }
+
+        function setControlsDisabled(d) {
+            ["btn-spin-real", "btn-spin-demo", "btn-back-cases"].forEach(id => {
+                document.getElementById(id).disabled = d;
+            });
+            document.querySelectorAll(".multi-btn").forEach(b => { b.disabled = d; });
         }
 
         function openCaseInfoModal() {
-            const rowsHtml = currentCase.items.map(item => `
-                <div class="chance-row">
-                    <span>${item.icon} <b>${item.label}</b> <small style="color:#9ca3af;">(${item.amount} LUD)</small></span>
-                    <span style="color:#00f2fe;font-weight:800;">${item.weight}%</span>
-                </div>
-            `).join("");
-            showModal("ℹ️", `Шанси: ${currentCase.name}`, `<div style="text-align:left;margin-top:8px;">${rowsHtml}</div>`);
+            showModal(
+                "ℹ️",
+                `Шанси: ${currentCase.name}`,
+                `<div style="text-align:left;margin-top:8px;">${currentCase.items.map(i => `<div class="chance-row"><span>${i.icon} <b>${i.label}</b> <small style="color:#9ca3af;">(${i.amount} LUD)</small></span><span style="color:var(--neon);font-weight:800;">${i.weight}%</span></div>`).join("")}</div>`
+            );
         }
 
         function openStarsShop() {
-            const packsHtml = STARS_PACKAGES.map(p => `<div class="stars-pack"><div style="text-align:left;"><div style="font-weight:800;font-size:15px;">💎 ${p.lud} LUD</div><div style="font-size:12px;color:#9ca3af;">Миттєве зарахування</div></div><button class="buy-star-btn" onclick="buyStarsPack('${p.id}')">⭐ ${p.stars}</button></div>`).join("");
-            showModal("⭐", "Купити LUD за Stars", `<div style="margin-top:8px;">${packsHtml}</div>`, `<button class="btn-demo" onclick="closeModal()">Закрити</button>`);
+            showModal(
+                "⭐",
+                "Купити LUD за Stars",
+                `<div style="margin-top:8px;">${STARS_PACKAGES.map(p => `<div class="stars-pack"><div style="text-align:left;"><div style="font-weight:800;font-size:15px;">💎 ${p.lud} LUD</div><div style="font-size:12px;color:#9ca3af;">Миттєве зарахування</div></div><button class="buy-star-btn" onclick="buyStarsPack('${p.id}')">⭐ ${p.stars}</button></div>`).join("")}</div>`,
+                `<button class="btn-demo" onclick="closeModal()">Закрити</button>`
+            );
         }
 
         async function buyStarsPack(packId) {
-            try {
-                const res = await fetch(`${API_BASE}/api/create_invoice`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ user_id: tgUser.id, pack_id: packId })
+            const res = await fetch(`${API_BASE}/api/create_invoice`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: tgUser.id, pack_id: packId })
+            });
+            const data = await res.json();
+            if (tg && tg.openInvoice) {
+                tg.openInvoice(data.invoice_link, status => {
+                    if (status === "paid") {
+                        setTimeout(async () => {
+                            await syncUserBalance(true);
+                            showModal("✅", "Оплата успішна!", "Баланс LUD поповнено!");
+                        }, 1500);
+                    }
                 });
-                const data = await res.json();
-                if (tg && tg.openInvoice) {
-                    tg.openInvoice(data.invoice_link, async function(status) {
-                        if (status === "paid") setTimeout(async () => { await syncUserBalance(true); showModal("✅", "Оплата успішна!", "Баланс LUD поповнено!"); }, 1500);
-                    });
-                } else {
-                    window.open(data.invoice_link, "_blank");
-                }
-            } catch (e) {
-                showModal("⚠️", "Помилка мережі", "Перевір підключення до сервера.");
+            } else {
+                window.open(data.invoice_link, "_blank");
             }
         }
 
         function openWithdrawModal() {
-            const optsHtml = WITHDRAW_OPTIONS.map(o => `<div class="stars-pack"><div style="text-align:left;"><div style="font-weight:800;font-size:15px;">🎁 Gift за ${o.stars} ⭐</div><div style="font-size:12px;color:#9ca3af;">Спишеться: ${o.lud} LUD</div></div><button class="buy-star-btn" onclick="requestWithdraw(${o.lud})">Вивести</button></div>`).join("");
-            showModal("🎁", "Вивести LUD у зірки", `<p style="font-size:12px;margin-bottom:10px;">Бот надішле подарунок у ваш профіль Telegram.</p>${optsHtml}`, `<button class="btn-demo" onclick="closeModal()">Закрити</button>`);
+            showModal(
+                "🎁",
+                "Вивести LUD у зірки",
+                `${WITHDRAW_OPTIONS.map(o => `<div class="stars-pack"><div style="text-align:left;"><div style="font-weight:800;font-size:15px;">🎁 Gift за ${o.stars} ⭐</div><div style="font-size:12px;color:#9ca3af;">Спишеться: ${o.lud} LUD</div></div><button class="buy-star-btn" onclick="requestWithdraw(${o.lud})">Вивести</button></div>`).join("")}`,
+                `<button class="btn-demo" onclick="closeModal()">Закрити</button>`
+            );
         }
 
         async function requestWithdraw(ludAmount) {
             if (balance < ludAmount) {
-                showModal("⚠️", "Недостатньо LUD", `Потрібно <b>${ludAmount} LUD</b>, а у вас <b>${balance} LUD</b>.`);
+                showModal("⚠️", "Недостатньо LUD", `Потрібно <b>${ludAmount} LUD</b>.`);
                 return;
             }
-            try {
-                const res = await fetch(`${API_BASE}/api/withdraw`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ user_id: tgUser.id, username: tgUser.username || "", lud_amount: ludAmount })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    showModal("⚠️", "Помилка", data.error || "Не вдалося створити заявку.");
-                    return;
-                }
-                setBalance(data.balance);
-                showModal("⏳", `Заявку #${data.wd_id} створено!`, `<b>${ludAmount} LUD</b> заморожено.`);
-            } catch (e) {
-                showModal("⚠️", "Помилка мережі", "Не вдалося надіслати заявку.");
+            const res = await fetch(`${API_BASE}/api/withdraw`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: tgUser.id, username: tgUser.username || "", lud_amount: ludAmount })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showModal("⚠️", "Помилка", data.error || "Помилка виводу.");
+                return;
             }
+            setBalance(data.balance);
+            showModal("⏳", `Заявку #${data.wd_id} створено!`, `<b>${ludAmount} LUD</b> заморожено.`);
         }
 
         function showModal(icon, title, bodyHtml, actionsHtml = `<button class="btn-primary" onclick="closeModal()">Закрити</button>`) {
@@ -2153,6 +2567,7 @@
         renderCasesCatalog();
         syncUpgradeUI();
         renderMinesGrid();
+        renderBlindCards();
         syncUserBalance(true);
     </script>
 </body>
